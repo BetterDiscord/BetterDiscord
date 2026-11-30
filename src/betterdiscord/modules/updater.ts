@@ -150,11 +150,12 @@ export class CoreUpdater {
          * a flag to ignore the remote version.
          *
          * Otherwise canary is disabled, check for stable update.
-         * But if the user is already on canary, then pass a
-         * flag to ignore remove version.
+         * When already running a newer canary build, the semver
+         * comparison handles it: a stable release older than the
+         * current version must not trigger a downgrade prompt.
          */
         if (isCanaryEnabled) await this.checkForCanary(!isOnCanary);
-        else await this.checkForStable(isOnCanary);
+        else await this.checkForStable(false);
 
         if (!this.hasUpdate || !showNotice) return;
 

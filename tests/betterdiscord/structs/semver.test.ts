@@ -218,4 +218,20 @@ describe("Semver", () => {
             }
         });
     });
+
+    describe("comparator", () => {
+        test("a newer current version should not flag an older remote as an update", () => {
+            // https://github.com/BetterDiscord/BetterDiscord/issues/2329
+            // running canary 1.14.6 while stable is 1.14.5 must not prompt a downgrade
+            expect(comparator("1.14.6", "1.14.5")).toBeLessThan(0);
+        });
+
+        test("an older current version should flag a newer remote", () => {
+            expect(comparator("1.14.5", "1.14.6")).toBeGreaterThan(0);
+        });
+
+        test("equal versions should not flag an update", () => {
+            expect(comparator("1.14.5", "1.14.5")).toBe(0);
+        });
+    });
 });
