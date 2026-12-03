@@ -199,6 +199,10 @@ function validateRule(rule: ScannedPropertyRule, warnings: ThemeSettingWarning[]
     }
 
     setting.units = units;
+
+    const outside = outsideRangeMessage(setting);
+    if (outside) warnings.push({property, line, message: outside});
+
     return setting;
 }
 
@@ -259,9 +263,13 @@ function parseSyntax(raw: string): ThemeSettingSyntax | {problem: string;} {
     return syntax;
 }
 
+type ParsedRange = Partial<Record<"min" | "max" | "step", {value: number; unit: string;}>>;
+
 /**
  * Reads `min`, `max` and `step` for a numeric type. A range whose ends use different units, or a unit the
- * picker can't offer, has no meaning that a slider could show, so it's dropped with a warning.
+ * picker can't offer, has no meaning that a slider could show, so it's dropped with a warning. A step may be a
+ * plain number. A step with a unit must use the range's unit, and a range without a unit takes no unit on its
+ * step. Without a range, the step's unit must be one the setting offers.
  */
 function readRange(rule: ScannedPropertyRule, syntax: ThemeSettingSyntax, units: string[], warnings: ThemeSettingWarning[]): ThemeSettingRange | null {
     const {property, descriptors, line} = rule;
@@ -277,53 +285,88 @@ function readRange(rule: ScannedPropertyRule, syntax: ThemeSettingSyntax, units:
         return warn(`has \`${keys.join("`, `")}\`, which only work on a numeric syntax, so BD ignores them.`);
     }
 
-    const parsed: Partial<Record<"min" | "max" | "step", {value: number; unit: string;}>> = {};
+    const parsed: ParsedRange = {};
     for (const key of keys) {
         const match = numberPattern.exec(descriptors[key]);
         if (!match) return warn(`has \`${key}: ${descriptors[key]}\`, which isn't a number, so BD ignores its range.`);
         parsed[key] = {value: Number(match[1]), unit: match[2].toLowerCase()};
     }
 
-    const range: ThemeSettingRange = {};
+    const isNumberType = syntax.type === "number" || syntax.type === "integer";
+    const offered = isNumberType ? "no unit" : units.map(u => `\`${u}\``).join(", ");
 
-    if (parsed.step) {
-        if (parsed.step.value <= 0) warn(`has \`step: ${descriptors.step}\`, which must be more than 0, so BD ignores it.`);
-        else range.step = parsed.step.value;
+    let step = parsed.step;
+    if (step && step.value <= 0) {
+        warn(`has \`step: ${descriptors.step}\`, which must be more than 0, so BD ignores it.`);
+        step = undefined;
     }
 
-    const ends = [parsed.min, parsed.max].filter(end => end !== undefined);
-    const endUnits = new Set(ends.map(end => end.unit).filter(Boolean));
+    const ends = readRangeEnds(parsed, isNumberType ? [] : units, offered, warn);
+    const range: ThemeSettingRange = ends ?? {};
 
+    if (step?.unit && ends && step.unit !== (ends.unit ?? "")) {
+        warn(`has \`step\` in \`${step.unit}\` but its range ${ends.unit ? `in \`${ends.unit}\`` : "without a unit"}, so BD ignores the step.`);
+    }
+    else if (step?.unit && !ends && (isNumberType || !units.includes(step.unit))) {
+        warn(`has \`step\` in \`${step.unit}\`, but this setting takes ${offered}, so BD ignores the step.`);
+    }
+    else if (step) {
+        range.step = step.value;
+    }
+
+    return Object.keys(range).length ? range : null;
+}
+
+/**
+ * Reads `min` and `max` and the unit they share. Returns null when neither is given, and when they can't make a
+ * range, which adds a warning.
+ */
+function readRangeEnds(parsed: ParsedRange, units: string[], offered: string, warn: (message: string) => null): ThemeSettingRange | null {
+    const ends = [parsed.min, parsed.max].filter(end => end !== undefined);
+    if (!ends.length) return null;
+
+    const endUnits = new Set(ends.map(end => end.unit).filter(Boolean));
     if (endUnits.size > 1) {
-        warn("has `min` and `max` in different units, which can't be compared, so it gets a number field instead of a slider.");
-        return range.step === undefined ? null : range;
+        return warn("has `min` and `max` in different units, which can't be compared, so it gets a number field instead of a slider.");
     }
 
     const [unit] = endUnits;
-    if (unit) {
-        const isNumberType = syntax.type === "number" || syntax.type === "integer";
-        if (isNumberType || !units.includes(unit)) {
-            const allowed = isNumberType ? "no unit" : units.map(u => `\`${u}\``).join(", ");
-            warn(`has a range in \`${unit}\`, but this setting takes ${allowed}, so BD ignores its range.`);
-            return range.step === undefined ? null : range;
-        }
-        range.unit = unit;
-    }
-
-    if (parsed.step?.unit && range.step !== undefined && parsed.step.unit !== (unit ?? parsed.step.unit)) {
-        warn(`has \`step\` in \`${parsed.step.unit}\` but its range in \`${unit}\`, so BD ignores the step.`);
-        delete range.step;
+    if (unit && !units.includes(unit)) {
+        return warn(`has a range in \`${unit}\`, but this setting takes ${offered}, so BD ignores its range.`);
     }
 
     if (parsed.min && parsed.max && parsed.min.value > parsed.max.value) {
-        warn("has a `min` larger than its `max`, so BD ignores its range.");
-        return range.step === undefined ? null : {step: range.step};
+        return warn("has a `min` larger than its `max`, so BD ignores its range.");
     }
 
+    const range: ThemeSettingRange = {};
+    if (unit) range.unit = unit;
     if (parsed.min) range.min = parsed.min.value;
     if (parsed.max) range.max = parsed.max.value;
+    return range;
+}
 
-    return Object.keys(range).length ? range : null;
+/**
+ * Explains which end of its range a setting's `initial-value` lies past. Returns null when the value is inside
+ * the range, and when it isn't a plain number in one of the setting's units, such as a keyword or `calc()`.
+ */
+function outsideRangeMessage(setting: ThemeSetting) {
+    const {range, units, initialValue} = setting;
+    const match = range && numberPattern.exec(initialValue);
+    if (!match) return null;
+
+    const value = Number(match[1]);
+    const unit = match[2].toLowerCase();
+    const isInUnits = units.length ? units.includes(unit) || (unit === "" && value === 0) : unit === "";
+    if (!isInUnits) return null;
+
+    const isBelow = range.min !== undefined && value < range.min;
+    const isAbove = range.max !== undefined && value > range.max;
+    if (!isBelow && !isAbove) return null;
+
+    const end = `${isBelow ? range.min : range.max}${range.unit ?? ""}`;
+    const side = isBelow ? "below its `min`" : "above its `max`";
+    return `has the initial value \`${initialValue}\`, which is ${side} of \`${end}\`. The page still uses \`${initialValue}\`, while the control stops at \`${end}\`.`;
 }
 
 /** Selectors whose plain declarations lose to BD's `:root` rule, because BD's comes later. */
