@@ -10,7 +10,12 @@ function rootRule(slug: string) {
     return tag(slug)!.sheet!.cssRules[0] as CSSStyleRule;
 }
 
+function settingsOrder() {
+    return Array.from(DOMManager.bdThemeSettings.children).map(c => c.id);
+}
+
 afterEach(() => {
+    DOMManager.bdThemes.replaceChildren();
     DOMManager.bdThemeSettings.replaceChildren();
 });
 
@@ -60,10 +65,35 @@ describe("writeSettingsTag", () => {
         expect(DOMManager.bdThemeSettings.children).toHaveLength(0);
     });
 
-    test("gives each theme its own tag, in the order they first got values", () => {
-        writeSettingsTag("First", {"--a": "1px"});
+    test("appends the tag of a theme that has no style tag", () => {
+        DOMManager.injectTheme("Second-theme-container", "");
         writeSettingsTag("Second", {"--b": "2px"});
-        writeSettingsTag("First", {"--a": "3px"});
-        expect(Array.from(DOMManager.bdThemeSettings.children).map(c => c.id)).toEqual(["First-theme-settings", "Second-theme-settings"]);
+        writeSettingsTag("First", {"--a": "1px"});
+        writeSettingsTag("Second", {"--b": "3px"});
+        expect(settingsOrder()).toEqual(["Second-theme-settings", "First-theme-settings"]);
+    });
+
+    test("keeps the tags in the order of the themes' style tags, whichever got values first", () => {
+        DOMManager.injectTheme("First-theme-container", "");
+        DOMManager.injectTheme("Second-theme-container", "");
+        writeSettingsTag("Second", {"--a": "2px"});
+        writeSettingsTag("First", {"--a": "1px"});
+        expect(settingsOrder()).toEqual(["First-theme-settings", "Second-theme-settings"]);
+    });
+
+    test("skips a later theme that has no tag yet", () => {
+        for (const slug of ["First", "Second", "Third"]) DOMManager.injectTheme(`${slug}-theme-container`, "");
+        writeSettingsTag("Third", {"--a": "3px"});
+        writeSettingsTag("First", {"--a": "1px"});
+        writeSettingsTag("Second", {"--a": "2px"});
+        expect(settingsOrder()).toEqual(["First-theme-settings", "Second-theme-settings", "Third-theme-settings"]);
+    });
+
+    test("finds the next theme's tag when the slugs need escaping", () => {
+        DOMManager.injectTheme("1.First-theme-container", "");
+        DOMManager.injectTheme("2(Second)-theme-container", "");
+        writeSettingsTag("2(Second)", {"--a": "2px"});
+        writeSettingsTag("1.First", {"--a": "1px"});
+        expect(settingsOrder()).toEqual([settingsTagId("1.First"), settingsTagId("2(Second)")]);
     });
 });
