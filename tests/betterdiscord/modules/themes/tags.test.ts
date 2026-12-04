@@ -38,10 +38,17 @@ describe("writeSettingsTag", () => {
         expect(rootRule("Midnight").style.getPropertyValue("--radius")).toBe("");
     });
 
-    test("keeps a string holding } inside the rule", () => {
-        writeSettingsTag("Midnight", {"--label": `"a } body { color: red"`});
-        expect(tag("Midnight")!.sheet!.cssRules).toHaveLength(1);
-        expect(rootRule("Midnight").style.getPropertyValue("--label")).toBe(`"a } body { color: red"`);
+    test("writes the values into the tag's text, where DevTools shows them", () => {
+        writeSettingsTag("Midnight", {"--accent": "blue", "--radius": "0.5rem"});
+        expect(tag("Midnight")!.textContent).toBe(":root { --accent: blue; --radius: 0.5rem; }");
+
+        writeSettingsTag("Midnight", {"--accent": "green"});
+        expect(tag("Midnight")!.textContent).toBe(":root { --accent: green; }");
+    });
+
+    test("keeps a string holding } or ; as one value in the text", () => {
+        writeSettingsTag("Midnight", {"--label": `"a } body { color: red"`, "--other": `"a ; b"`, "--last": "1px"});
+        expect(tag("Midnight")!.textContent).toBe(`:root { --label: "a } body { color: red"; --other: "a ; b"; --last: 1px; }`);
     });
 
     test("removes the tag when there are no values", () => {

@@ -1,3 +1,4 @@
+import {pickControl, pickerHex, readNumber, type ReadColor} from "./panel";
 import type {RootValue} from "./settings";
 import type {ThemeSetting, ThemeSettingWarning} from "./types";
 import type {ProbeVerdict} from "./values";
@@ -100,6 +101,55 @@ export function findRootDefaults(settings: ThemeSetting[], rootValues: RootValue
             message: `is set to \`${rootValue.value}\` here, which differs from its \`initial-value\` of \`${setting.initialValue}\`. The page shows \`${rootValue.value}\` while the panel shows the default, and picking the default brings this value back. Remove this line, or move the value into \`initial-value\`.`
         });
     });
+    return warnings;
+}
+
+/**
+ * Warns about each default the panel can't show in its usual control, and each `palette` color the picker leaves
+ * out. A number that isn't a plain number in one of the setting's units, such as `calc()`, gets a text field, and
+ * so does a color the picker can't show, such as `oklch()`. A default that is one of the setting's keywords shows
+ * in the keyword control, so it never warns. `readColor` is the one `pickerHex` takes, and defaults to a canvas.
+ */
+export function findControlFallbacks(settings: ThemeSetting[], readColor?: ReadColor) {
+    const warnings: ThemeSettingWarning[] = [];
+
+    for (const setting of settings) {
+        const {property, line, initialValue} = setting;
+        const picked = pickControl(setting);
+        const control = picked.kind === "custom" ? picked.control : picked;
+        const isKeyword = setting.syntax.keywords.includes(initialValue);
+
+        if (control.kind === "slider" || control.kind === "number") {
+            if (isKeyword || readNumber(initialValue, control.units)) continue;
+            const units = control.units.length ? `in ${control.units.map(u => `\`${u}\``).join(", ")}` : "without a unit";
+            const usual = control.kind === "slider" ? "a slider" : "a number field";
+            warnings.push({
+                property,
+                line,
+                message: `has the initial value \`${initialValue}\`, which isn't a plain number ${units}, so users get a text field instead of ${usual} until they type one.`
+            });
+        }
+
+        if (control.kind === "color") {
+            if (!isKeyword && !pickerHex(initialValue, readColor)) {
+                warnings.push({
+                    property,
+                    line,
+                    message: `has the initial value \`${initialValue}\`, which the color picker can't show, so users get a text field instead until they type a color it can show, such as a hex color.`
+                });
+            }
+
+            const hidden = (control.palette ?? []).filter(color => !pickerHex(color, readColor));
+            if (hidden.length) {
+                warnings.push({
+                    property,
+                    line,
+                    message: `has ${hidden.map(color => `\`${color}\``).join(", ")} in its \`palette\`, which the color picker can't show, so BD leaves ${hidden.length > 1 ? "them" : "it"} out of the swatches.`
+                });
+            }
+        }
+    }
+
     return warnings;
 }
 

@@ -234,6 +234,87 @@ describe("parseThemeSettings", () => {
         test("accepts only one end of a range", () => {
             expect(settingFor({"syntax": `"<number>"`, "initial-value": "1", "min": "-1.5"}).range).toEqual({min: -1.5});
         });
+
+        test("accepts a step in the range's unit, and a step without a unit", () => {
+            expect(settingFor({"syntax": `"<length>"`, "initial-value": "8px", "min": "0px", "max": "24px", "step": "2px"}).range).toEqual({min: 0, max: 24, step: 2, unit: "px"});
+            expect(settingFor({"syntax": `"<length>"`, "initial-value": "8px", "min": "0px", "max": "24px", "step": "2"}).range).toEqual({min: 0, max: 24, step: 2, unit: "px"});
+            expect(settingFor({"syntax": `"<length>"`, "initial-value": "8px", "min": "0", "max": "24", "step": "2"}).range).toEqual({min: 0, max: 24, step: 2});
+        });
+
+        test("ignores a step with a unit when the range has none", () => {
+            const number = rule("--x", {"syntax": `"<number>"`, "initial-value": "0", "min": "0", "max": "1", "step": "1px"});
+            expect(parseThemeSettings(number).settings[0].range).toEqual({min: 0, max: 1});
+            expect(warningsFor(number)).toEqual([expect.stringContaining("`step` in `px` but its range without a unit")]);
+
+            const length = rule("--x", {"syntax": `"<length>"`, "initial-value": "8px", "min": "0", "max": "24", "step": "1px"});
+            expect(parseThemeSettings(length).settings[0].range).toEqual({min: 0, max: 24});
+            expect(warningsFor(length)).toHaveLength(1);
+
+            const oneEnd = rule("--x", {"syntax": `"<length>"`, "initial-value": "8px", "min": "0", "step": "1px"});
+            expect(parseThemeSettings(oneEnd).settings[0].range).toEqual({min: 0});
+        });
+
+        test("without a range, ignores a step with a unit on <number> and <integer>", () => {
+            for (const syntax of [`"<number>"`, `"<integer>"`]) {
+                const source = rule("--x", {syntax, "initial-value": "1", "step": "1px"});
+                expect(parseThemeSettings(source).settings[0].range).toBeUndefined();
+                expect(warningsFor(source)).toEqual([expect.stringContaining("takes no unit, so BD ignores the step")]);
+            }
+        });
+
+        test("without a range, accepts a step in a unit the setting offers and ignores any other", () => {
+            expect(settingFor({"syntax": `"<length>"`, "initial-value": "8px", "step": "2px"}).range).toEqual({step: 2});
+            expect(settingFor({"syntax": `"<time>"`, "initial-value": "1s", "step": "100MS"}).range).toEqual({step: 100});
+
+            const source = rule("--x", {"syntax": `"<length>"`, "initial-value": "8px", "step": "1em"});
+            expect(parseThemeSettings(source).settings[0].range).toBeUndefined();
+            expect(warningsFor(source)).toEqual([expect.stringContaining("`step` in `em`, but this setting takes `px`, `rem`, `vw`, `vh`")]);
+        });
+
+        test("checks a step like one without a range when the range is ignored", () => {
+            const mixed = rule("--x", {"syntax": `"<length>"`, "initial-value": "8px", "min": "0px", "max": "2rem", "step": "1px"});
+            expect(parseThemeSettings(mixed).settings[0].range).toEqual({step: 1});
+
+            const number = rule("--x", {"syntax": `"<number>"`, "initial-value": "1", "min": "0px", "max": "2px", "step": "1px"});
+            expect(parseThemeSettings(number).settings[0].range).toBeUndefined();
+            expect(warningsFor(number)).toHaveLength(2);
+        });
+    });
+
+    describe("an initial value outside the range", () => {
+        test("warns below min and above max, and keeps the setting as it is", () => {
+            const below = rule("--x", {"syntax": `"<number>"`, "initial-value": "-1", "min": "0", "max": "1"});
+            expect(parseThemeSettings(below).settings[0]).toMatchObject({initialValue: "-1", range: {min: 0, max: 1}});
+            expect(warningsFor(below)).toEqual([expect.stringContaining("`-1`, which is below its `min` of `0`")]);
+
+            const above = rule("--x", {"syntax": `"<length>"`, "initial-value": "30px", "min": "0px", "max": "24px"});
+            expect(warningsFor(above)).toEqual([expect.stringContaining("`30px`, which is above its `max` of `24px`")]);
+        });
+
+        test("warns with only one end", () => {
+            expect(warningsFor(rule("--x", {"syntax": `"<integer>"`, "initial-value": "0", "min": "1"}))).toHaveLength(1);
+            expect(warningsFor(rule("--x", {"syntax": `"<integer>"`, "initial-value": "9", "max": "5"}))).toHaveLength(1);
+        });
+
+        test("compares any unit the setting offers against a range without a unit", () => {
+            expect(warningsFor(rule("--x", {"syntax": `"<length>"`, "initial-value": "30vw", "min": "0", "max": "24"}))).toEqual([expect.stringContaining("above its `max` of `24`")]);
+        });
+
+        test("doesn't warn inside the range or at its ends", () => {
+            expect(warningsFor(rule("--x", {"syntax": `"<number>"`, "initial-value": "0", "min": "0", "max": "1"}))).toEqual([]);
+            expect(warningsFor(rule("--x", {"syntax": `"<number>"`, "initial-value": "1", "min": "0", "max": "1"}))).toEqual([]);
+            expect(warningsFor(rule("--x", {"syntax": `"<length>"`, "initial-value": "0", "min": "0px", "max": "24px"}))).toEqual([]);
+        });
+
+        test("doesn't warn for a value that isn't a number in the range's unit", () => {
+            expect(warningsFor(rule("--x", {"syntax": `"<length>"`, "initial-value": "50vw", "min": "0px", "max": "24px"}))).toEqual([]);
+            expect(warningsFor(rule("--x", {"syntax": `"<length>"`, "initial-value": "calc(10px + 30px)", "min": "0px", "max": "24px"}))).toEqual([]);
+            expect(warningsFor(rule("--x", {"syntax": `"auto | <length>"`, "initial-value": "auto", "min": "0px", "max": "24px"}))).toEqual([]);
+        });
+
+        test("doesn't warn when the range is ignored", () => {
+            expect(warningsFor(rule("--x", {"syntax": `"<number>"`, "initial-value": "9", "min": "5", "max": "1"}))).toEqual([expect.stringContaining("larger")]);
+        });
     });
 
     describe("no setting", () => {

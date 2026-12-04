@@ -283,8 +283,8 @@ function extensionOf(name: string) {
 }
 
 /**
- * Tells an image's format from its first bytes instead of its extension. SVG is text, so it counts when its first
- * element is `<svg>`, after any XML declaration, comments and doctype.
+ * Tells an image's format from its contents instead of its extension. The binary formats are told by their first
+ * bytes. SVG is text, so it counts when it parses as XML and its root is `<svg>` in the SVG namespace.
  */
 export function detectImageType(bytes: Uint8Array): ImageType | null {
     const startsWith = (offset: number, ...expected: number[]) => expected.every((byte, i) => bytes[offset + i] === byte);
@@ -310,29 +310,18 @@ function isAvif(bytes: Uint8Array, ascii: (offset: number, length: number) => st
     return brands.includes("avif") || brands.includes("avis");
 }
 
-/** How much of a file the SVG check reads, which leaves room for a long comment or doctype before `<svg>`. */
-const svgPrefixBytes = 64 * 1024;
+const svgNamespace = "http://www.w3.org/2000/svg";
 
+/**
+ * Parses the whole file as XML. An `<svg>` root outside the SVG namespace, which is one without `xmlns`, doesn't
+ * count, because the browser draws nothing for it.
+ */
 function isSvg(bytes: Uint8Array) {
     // The decoder drops a leading byte order mark
-    let text = new TextDecoder().decode(bytes.subarray(0, svgPrefixBytes));
+    const text = new TextDecoder().decode(bytes);
+    const parsed = new DOMParser().parseFromString(text, "image/svg+xml");
+    if (parsed.querySelector("parsererror")) return false;
 
-    for (;;) {
-        text = text.trimStart();
-        const skip = [["<?", "?>"], ["<!--", "-->"]].find(([open]) => text.startsWith(open));
-        if (skip) {
-            const end = text.indexOf(skip[1]);
-            if (end === -1) return false;
-            text = text.slice(end + skip[1].length);
-            continue;
-        }
-        if (/^<!doctype/i.test(text)) {
-            // A doctype can hold an internal subset in brackets, which may contain `>`
-            const match = /^<!doctype[^[>]*(?:\[[^]*?\])?\s*>/i.exec(text);
-            if (!match) return false;
-            text = text.slice(match[0].length);
-            continue;
-        }
-        return /^<svg[\s>/]/.test(text);
-    }
+    const root = parsed.documentElement;
+    return root?.localName === "svg" && root.namespaceURI === svgNamespace;
 }

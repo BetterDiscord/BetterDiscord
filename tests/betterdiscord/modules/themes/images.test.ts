@@ -82,16 +82,26 @@ describe("detectImageType", () => {
         const source = [
             "\uFEFF<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
             "<!-- Made with a > in the comment -->\n",
-            "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\" [ <!ENTITY a \">\"> ]>\n",
-            "<svg viewBox=\"0 0 1 1\"></svg>"
+            "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"><rect width=\"1\" height=\"1\"/></svg>"
         ].join("");
         expect(detectImageType(svg)).toBe("svg");
         expect(detectImageType(text(source))).toBe("svg");
     });
 
+    test("refuses an <svg> root outside the SVG namespace, which the browser draws nothing for", () => {
+        expect(detectImageType(text("<svg viewBox=\"0 0 1 1\"></svg>"))).toBeNull();
+        expect(detectImageType(text("<svg xmlns=\"http://example.com/other\"/>"))).toBeNull();
+    });
+
+    test("refuses an SVG that doesn't parse", () => {
+        expect(detectImageType(text("<svg xmlns=\"http://www.w3.org/2000/svg\"><rect></svg>"))).toBeNull();
+    });
+
     test("refuses text that isn't an SVG", () => {
         expect(detectImageType(text("hello, this is a text file renamed to .png"))).toBeNull();
         expect(detectImageType(text("<html><svg></svg></html>"))).toBeNull();
+        expect(detectImageType(text("<html><svg xmlns=\"http://www.w3.org/2000/svg\"></svg></html>"))).toBeNull();
         expect(detectImageType(text("<svgfoo>"))).toBeNull();
         expect(detectImageType(text("<!-- never closed <svg>"))).toBeNull();
     });

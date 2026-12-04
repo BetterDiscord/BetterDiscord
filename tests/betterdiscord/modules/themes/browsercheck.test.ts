@@ -1,5 +1,5 @@
 import {describe, test, expect} from "bun:test";
-import {findRootDefaults, readRegisteredProperties, removeDroppedSettings, type RegisteredProperty} from "@modules/themes/browsercheck";
+import {findControlFallbacks, findRootDefaults, readRegisteredProperties, removeDroppedSettings, type RegisteredProperty} from "@modules/themes/browsercheck";
 import {parseThemeSettings} from "@modules/themes/settings";
 
 const source = `@property --a {
@@ -92,6 +92,75 @@ describe("findRootDefaults", () => {
         expect(probed).toBe(false);
         expect(findRootDefaults([], parsed.rootValues, spy)).toEqual([]);
         expect(probed).toBe(false);
+    });
+});
+
+describe("findControlFallbacks", () => {
+    /** Stands in for the canvas: reads `gray`, refuses everything else. */
+    const readColor = (value: string) => value === "gray" ? "#808080" : null;
+
+    function property(name: string, descriptors: string) {
+        return `@property ${name} { inherits: true; name: "Setting"; ${descriptors} }\n`;
+    }
+
+    function fallbacksFor(css: string) {
+        return findControlFallbacks(parseThemeSettings(css).settings, readColor);
+    }
+
+    test("warns about a number with a unit the setting doesn't offer", () => {
+        const warnings = fallbacksFor(property("--a", `syntax: "<length>"; initial-value: 1cm;`));
+        expect(warnings).toEqual([{property: "--a", line: 1, message: expect.stringContaining("`1cm`, which isn't a plain number in `px`, `rem`, `vw`, `vh`, so users get a text field instead of a number field")}]);
+    });
+
+    test("warns about a number outside the unit its range locks", () => {
+        const [warning] = fallbacksFor(property("--a", `syntax: "<length>"; initial-value: 10vw; min: 0px; max: 24px;`));
+        expect(warning.message).toContain("in `px`, so users get a text field instead of a slider");
+    });
+
+    test("warns about calc() on a number", () => {
+        const [warning] = fallbacksFor(property("--a", `syntax: "<number>"; initial-value: calc(1 + 1);`));
+        expect(warning.message).toContain("`calc(1 + 1)`, which isn't a plain number without a unit");
+    });
+
+    test("doesn't warn about a number the control can show", () => {
+        const shown = [
+            property("--a", `syntax: "<length>"; initial-value: 8px;`),
+            property("--b", `syntax: "<length>"; initial-value: 0;`),
+            property("--c", `syntax: "<number>"; initial-value: 0.5; min: 0; max: 1;`),
+            property("--d", `syntax: "<time>"; initial-value: 200MS;`)
+        ];
+        expect(fallbacksFor(shown.join(""))).toEqual([]);
+    });
+
+    test("warns about a color the picker can't show", () => {
+        const warnings = fallbacksFor(property("--a", `syntax: "<color>"; initial-value: oklch(70% 0.15 250);`));
+        expect(warnings).toEqual([{property: "--a", line: 1, message: expect.stringContaining("`oklch(70% 0.15 250)`, which the color picker can't show, so users get a text field")}]);
+        expect(fallbacksFor(property("--a", `syntax: "<color>"; initial-value: currentcolor;`))).toHaveLength(1);
+    });
+
+    test("doesn't warn about a hex or a color the browser reads", () => {
+        const shown = property("--a", `syntax: "<color>"; initial-value: #5865f2;`) + property("--b", `syntax: "<color>"; initial-value: gray;`);
+        expect(fallbacksFor(shown)).toEqual([]);
+    });
+
+    test("warns once about the palette colors the picker leaves out", () => {
+        const warnings = fallbacksFor(property("--a", `syntax: "<color>"; initial-value: #fff; palette: #000, oklch(70% 0.15 250), gray, color-mix(in srgb, red, blue);`));
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0].message).toContain("has `oklch(70% 0.15 250)`, `color-mix(in srgb, red, blue)` in its `palette`");
+        expect(warnings[0].message).toContain("leaves them out");
+    });
+
+    test("doesn't warn about a default that is a keyword, but still checks the palette", () => {
+        expect(fallbacksFor(property("--a", `syntax: "auto | <length>"; initial-value: auto;`))).toEqual([]);
+
+        const warnings = fallbacksFor(property("--a", `syntax: "none | <color>"; initial-value: none; palette: light-dark(red, blue);`));
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0].message).toContain("leaves it out");
+    });
+
+    test("skips settings without a number or a color", () => {
+        const others = property("--a", `syntax: "<string>"; initial-value: "calc(1px)";`) + property("--b", `syntax: "true | false"; initial-value: true;`);
+        expect(fallbacksFor(others)).toEqual([]);
     });
 });
 
