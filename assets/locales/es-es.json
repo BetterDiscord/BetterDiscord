@@ -1,6 +1,6 @@
 {
     "Panels": {
-        "plugins": "Plugins",
+        "plugins": "Extensiones",
         "themes": "Temas",
         "customcss": "CSS Personalizado",
         "updates": "Actualizaciones"
@@ -42,7 +42,7 @@
                     "note": "Cuando está habilitada por defecto, los complementos descargados a través de la tienda de complementos estarán habilitados."
                 },
                 "addonEmbeds": {
-                    "name": "Embeds de complementos",
+                    "name": "Addon Embeds",
                     "note": "Inserta las tarjetas de la tienda de complementos en el chat."
                 }
             },
@@ -61,7 +61,7 @@
                     "note": "Añade el marco de ventana nativo de tu sistema operativo a la ventana principal"
                 },
                 "roundedCorners": {
-                    "name": "",
+                    "name": "Esquinas redondeadas",
                     "note": ""
                 },
                 "acceptFirstMouse": {
@@ -481,5 +481,50 @@
         "report": "",
         "safeMode": "",
         "joinSupport": ""
+    },
+    "ErrorBoundary": {
+        "title": "",
+        "description": {
+            "default": "",
+            "named": "",
+            "keybind": "",
+            "namedKeybind": ""
+        },
+        "short": {
+            "default": "",
+            "named": ""
+        },
+        "retry": "",
+        "copy": "",
+        "copied": ""
+    },
+    "KeyboardShortcut": {
+        "command": "",
+        "option": "",
+        "shift": "",
+        "control": ""
+    },
+    "Table": {
+        "search": "",
+        "noMatches": "Sin coincidencias",
+        "none": "",
+        "duplicate": "",
+        "delete": "",
+        "emptyTitle": "",
+        "emptyBody": "",
+        "add": "",
+        "rowActions": "",
+        "reorder": "",
+        "actionsFor": "",
+        "remove": "",
+        "count": "",
+        "item": {
+            "one": "",
+            "other": ""
+        },
+        "selected": {
+            "one": "",
+            "other": "{{count}} seleccionados"
+        }
     }
 }

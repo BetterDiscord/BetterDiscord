@@ -8,6 +8,7 @@ import doSanityChecks from "./helpers/validate";
 import buildPackage from "./helpers/package";
 import copyFiles from "./helpers/copy";
 import {comparator} from "../src/common/semver";
+import {homedir} from "os";
 
 const useBdRelease = args[2] && args[2].toLowerCase() === "release";
 const releaseInput = useBdRelease ? args[3] && args[3].toLowerCase() : args[2] && args[2].toLowerCase();
@@ -25,7 +26,14 @@ const resources = await (async function () {
     }
     else {
         if (process.platform === "darwin") {
-            return path.sep + path.join("Applications", `${release}.app`, "Contents", "Resources");
+            const app = path.sep + path.join("Applications", `${release}.app`, "Contents", "Resources");
+            if (fs.existsSync(path.join(app, "app.asar"))) return app;
+
+            const library = path.join(homedir(), "Library", "Application Support", release.toLowerCase().replaceAll(" ", ""));
+
+            const toml = Bun.TOML.parse(fs.readFileSync(path.join(library, "install-state", "app.toml"), "utf-8")) as {next: string;};
+
+            return path.join(library, `app-${toml.next}`, `${release}.app`, "Contents", "Resources");
         }
 
         basedir = path.join(process.env.XDG_CONFIG_HOME ? process.env.XDG_CONFIG_HOME : path.join(process.env.HOME!, ".config"), release.toLowerCase().replace(" ", ""));

@@ -61,7 +61,7 @@
                     "note": "기본 창에 기본 OS 창 프레임을 추가합니다"
                 },
                 "roundedCorners": {
-                    "name": "",
+                    "name": "Korean",
                     "note": ""
                 },
                 "acceptFirstMouse": {
@@ -472,5 +472,48 @@
         "report": "",
         "safeMode": "",
         "joinSupport": ""
+    },
+    "ErrorBoundary": {
+        "title": "",
+        "description": {
+            "default": "",
+            "named": "",
+            "keybind": "",
+            "namedKeybind": ""
+        },
+        "short": {
+            "default": "",
+            "named": ""
+        },
+        "retry": "",
+        "copy": "",
+        "copied": ""
+    },
+    "KeyboardShortcut": {
+        "command": "",
+        "option": "",
+        "shift": "",
+        "control": ""
+    },
+    "Table": {
+        "search": "",
+        "noMatches": "",
+        "none": "",
+        "duplicate": "",
+        "delete": "",
+        "emptyTitle": "",
+        "emptyBody": "",
+        "add": "",
+        "rowActions": "",
+        "reorder": "",
+        "actionsFor": "",
+        "remove": "",
+        "count": "",
+        "item": {
+            "other": ""
+        },
+        "selected": {
+            "other": ""
+        }
     }
 }
