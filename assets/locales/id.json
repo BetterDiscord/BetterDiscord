@@ -473,6 +473,28 @@
         "safeMode": "Jalankan Ulang dalam Mode Aman",
         "joinSupport": "Gabung Server Dukungan!"
     },
+    "ErrorBoundary": {
+        "title": "",
+        "description": {
+            "default": "",
+            "named": "",
+            "keybind": "",
+            "namedKeybind": ""
+        },
+        "short": {
+            "default": "",
+            "named": ""
+        },
+        "retry": "",
+        "copy": "",
+        "copied": ""
+    },
+    "KeyboardShortcut": {
+        "command": "",
+        "option": "",
+        "shift": "",
+        "control": ""
+    },
     "Table": {
         "search": "Cari",
         "noMatches": "Tidak ada kecocokan",

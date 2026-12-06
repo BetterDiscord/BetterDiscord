@@ -473,6 +473,28 @@
         "safeMode": "於安全模式下重新啟動",
         "joinSupport": "加入技術支援伺服器！"
     },
+    "ErrorBoundary": {
+        "title": "",
+        "description": {
+            "default": "",
+            "named": "",
+            "keybind": "",
+            "namedKeybind": ""
+        },
+        "short": {
+            "default": "",
+            "named": ""
+        },
+        "retry": "",
+        "copy": "",
+        "copied": ""
+    },
+    "KeyboardShortcut": {
+        "command": "",
+        "option": "",
+        "shift": "",
+        "control": ""
+    },
     "Table": {
         "search": "搜尋",
         "noMatches": "沒有相符項目",

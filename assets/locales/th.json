@@ -473,6 +473,28 @@
         "safeMode": "เปิดใหม่ใน Safe Mode",
         "joinSupport": "เข้าร่วมเซิร์ฟเวอร์สนับสนุน!"
     },
+    "ErrorBoundary": {
+        "title": "",
+        "description": {
+            "default": "",
+            "named": "",
+            "keybind": "",
+            "namedKeybind": ""
+        },
+        "short": {
+            "default": "",
+            "named": ""
+        },
+        "retry": "",
+        "copy": "",
+        "copied": ""
+    },
+    "KeyboardShortcut": {
+        "command": "",
+        "option": "",
+        "shift": "",
+        "control": ""
+    },
     "Table": {
         "search": "ค้นหา",
         "noMatches": "ไม่พบรายการที่ตรงกัน",
