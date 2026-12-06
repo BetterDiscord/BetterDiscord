@@ -518,6 +518,28 @@
         "safeMode": "",
         "joinSupport": ""
     },
+    "ErrorBoundary": {
+        "title": "",
+        "description": {
+            "default": "",
+            "named": "",
+            "keybind": "",
+            "namedKeybind": ""
+        },
+        "short": {
+            "default": "",
+            "named": ""
+        },
+        "retry": "",
+        "copy": "",
+        "copied": ""
+    },
+    "KeyboardShortcut": {
+        "command": "",
+        "option": "",
+        "shift": "",
+        "control": ""
+    },
     "Table": {
         "search": "",
         "noMatches": "",

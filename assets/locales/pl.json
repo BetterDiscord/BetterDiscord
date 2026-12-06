@@ -500,6 +500,28 @@
         "safeMode": "Uruchom ponownie w trybie bezpiecznym",
         "joinSupport": "Dołącz do serwera wsparcia!"
     },
+    "ErrorBoundary": {
+        "title": "",
+        "description": {
+            "default": "",
+            "named": "",
+            "keybind": "",
+            "namedKeybind": ""
+        },
+        "short": {
+            "default": "",
+            "named": ""
+        },
+        "retry": "",
+        "copy": "",
+        "copied": ""
+    },
+    "KeyboardShortcut": {
+        "command": "",
+        "option": "",
+        "shift": "",
+        "control": ""
+    },
     "Table": {
         "search": "Szukaj",
         "noMatches": "Nic nie pasuje",

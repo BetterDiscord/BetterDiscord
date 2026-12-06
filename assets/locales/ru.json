@@ -500,6 +500,28 @@
         "safeMode": "Перезапустить в безопасном режиме",
         "joinSupport": "Присоединиться к Серверу Поддержки!"
     },
+    "ErrorBoundary": {
+        "title": "",
+        "description": {
+            "default": "",
+            "named": "",
+            "keybind": "",
+            "namedKeybind": ""
+        },
+        "short": {
+            "default": "",
+            "named": ""
+        },
+        "retry": "",
+        "copy": "",
+        "copied": ""
+    },
+    "KeyboardShortcut": {
+        "command": "",
+        "option": "",
+        "shift": "",
+        "control": ""
+    },
     "Table": {
         "search": "Поиск",
         "noMatches": "Нет совпадений",

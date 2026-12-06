@@ -482,6 +482,28 @@
         "safeMode": "Reiniciar no Modo Seguro",
         "joinSupport": "Junte-se ao Servidor de Suporte!"
     },
+    "ErrorBoundary": {
+        "title": "",
+        "description": {
+            "default": "",
+            "named": "",
+            "keybind": "",
+            "namedKeybind": ""
+        },
+        "short": {
+            "default": "",
+            "named": ""
+        },
+        "retry": "",
+        "copy": "",
+        "copied": ""
+    },
+    "KeyboardShortcut": {
+        "command": "",
+        "option": "",
+        "shift": "",
+        "control": ""
+    },
     "Table": {
         "search": "Busca",
         "noMatches": "Nenhuma correspondência",
