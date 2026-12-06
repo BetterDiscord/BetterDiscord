@@ -3,7 +3,7 @@
         "plugins": "Įskiepiai",
         "themes": "Temos",
         "customcss": "Pasirinktinis CSS",
-        "updates": "Naujinimai"
+        "updates": "Atnaujinimai"
     },
     "Collections": {
         "settings": {
@@ -12,148 +12,148 @@
                 "name": "Bendrieji",
                 "voiceDisconnect": {
                     "name": "Balso atjungimas",
-                    "note": "Atsijunkite nuo balso serverio užveriant „Discord“"
+                    "note": "Atsijungti nuo balso serverio užveriant „Discord“."
                 },
                 "showToasts": {
-                    "name": "",
-                    "note": ""
+                    "name": "Iškylantieji pranešimai",
+                    "note": "Rodo mažą pranešimą apie svarbią informaciją."
                 },
                 "mediaKeys": {
                     "name": "Išjungti medijos klavišus",
-                    "note": ""
+                    "note": "Užkirta kelią „Discord“ perimti jūsų medijos klavišus po vaizdo įrašo paleidimo."
                 },
                 "themeAttributes": {
-                    "name": "",
-                    "note": ""
+                    "name": "Temos atributai",
+                    "note": "Prideda atributus įvairiems elementams, kad palengvintų temų kūrimą."
                 },
                 "notificationPosition": {
                     "name": "Pranešimas",
-                    "note": ""
+                    "note": "Leidžia pasirinkti, kur norite, kad būtų rodomi pranešimai."
                 },
                 "notificationEnabled": {
                     "name": "Rodyti pranešimus",
-                    "note": ""
+                    "note": "Užkerta kelią arba leidžia rodyti pranešimus ekrane."
                 }
             },
             "store": {
                 "name": "Priedų parduotuvė",
                 "alwaysEnable": {
-                    "name": "",
-                    "note": ""
+                    "name": "Visada įjungti",
+                    "note": "Kai įjungta pagal numatytuosius, per priedų parduotuvę atsisiųsti priedai bus įjungti."
                 },
                 "addonEmbeds": {
-                    "name": "",
-                    "note": ""
+                    "name": "Priedų įterpimai",
+                    "note": "Įterpia priedų parduotuvės korteles į pokalbį."
                 }
             },
             "window": {
-                "name": "",
+                "name": "Langų nuostatos",
                 "removeMinimumSize": {
-                    "name": "",
-                    "note": ""
+                    "name": "Šalinti mažiausią dydį",
+                    "note": "Pašalina „Discord“ priverstinį mažąjį lango dydį (800x500)."
                 },
                 "transparency": {
-                    "name": "",
-                    "note": ""
+                    "name": "Įjungti skaidrumą",
+                    "note": "Įjungia pagrindinio lango permatomumą (reikia iš naujo paleisti)."
                 },
                 "frame": {
-                    "name": "",
-                    "note": ""
+                    "name": "Langų rėmelis",
+                    "note": "Prideda operacinės sistemos lango rėmelį prie pagrindinio lango."
                 },
                 "roundedCorners": {
-                    "name": "",
-                    "note": ""
+                    "name": "Apvalinti kampai",
+                    "note": "Ar berėmelio lango kampai turėtų būti suapvalinti."
                 },
                 "acceptFirstMouse": {
-                    "name": "",
-                    "note": ""
+                    "name": "Priimti pirmąjį pelės paspaudimą",
+                    "note": "Ar paspaudus neaktyvų langą taip pat bus perkelta į internetinį turinį."
                 },
                 "vibrancy": {
-                    "name": "",
-                    "note": "",
+                    "name": "Ryškumas",
+                    "note": "Pridėti tam tikrą ryškumo efektą langui.",
                     "options": {
-                        "none": "",
-                        "titlebar": "",
-                        "selection": "",
-                        "menu": "",
-                        "popover": "",
-                        "sidebar": "",
-                        "header": "",
-                        "sheet": "",
-                        "window": "",
-                        "hud": "",
-                        "fullscreen-ui": "",
-                        "tooltip": "",
-                        "content": "",
-                        "under-window": "",
-                        "under-page": ""
+                        "none": "Nė vieno",
+                        "titlebar": "Pavadinimo juosta",
+                        "selection": "Pasirinkimas",
+                        "menu": "Meniu",
+                        "popover": "Iškylantysis langelis",
+                        "sidebar": "Šoninė juosta",
+                        "header": "Antraštė",
+                        "sheet": "Lapas",
+                        "window": "Langas",
+                        "hud": "Informacinis ekranas (HUD)",
+                        "fullscreen-ui": "Viso ekrano NS",
+                        "tooltip": "Patarimas",
+                        "content": "Turinys",
+                        "under-window": "Po lango",
+                        "under-page": "Po puslapio"
                     }
                 },
                 "visualEffectState": {
-                    "name": "",
-                    "note": "",
+                    "name": "Vaizdinių efektų būsena",
+                    "note": "Nurodyti, kaip medžiagos išvaizda turėtų atspindėti lango veiklos būseną.",
                     "options": {
-                        "followWindow": "",
-                        "active": "",
-                        "inactive": ""
+                        "followWindow": "Sekti langą",
+                        "active": "Aktyvus",
+                        "inactive": "Neaktyvus"
                     }
                 },
                 "backgroundMaterial": {
-                    "name": "",
-                    "note": "",
+                    "name": "Fono medžiaga",
+                    "note": "Nustatyti sistemos pieštą lango fono medžiagą, įskaitant tą, kuri yra už nekliento programos srities.",
                     "options": {
-                        "auto": "",
-                        "none": "",
-                        "mica": "",
-                        "acrylic": "",
-                        "tabbed": ""
+                        "auto": "Automatinis",
+                        "none": "Nieko",
+                        "mica": "Žėrutis",
+                        "acrylic": "Akrilinė",
+                        "tabbed": "Su kortelėmis"
                     }
                 }
             },
             "addons": {
-                "name": "",
+                "name": "Priedų tvarkytuvė",
                 "addonErrors": {
-                    "name": "",
-                    "note": ""
+                    "name": "Rodyti priedų klaidas",
+                    "note": "Rodo modalinį langą su įskiepio \/ temos klaidomis."
                 },
                 "editAction": {
-                    "name": "",
-                    "note": "",
+                    "name": "Redagavimo veiksmas",
+                    "note": "Kur redaguojant rodomi įskiepiai ir temos.",
                     "options": {
-                        "detached": "",
-                        "external": "",
-                        "system": ""
+                        "detached": "Atskiras langas",
+                        "external": "Išorinis langas",
+                        "system": "Sistemos rengyklė"
                     }
                 },
                 "checkForUpdates": {
-                    "name": "",
-                    "note": ""
+                    "name": "Automatiškai tikrinti dėl atnaujinimų",
+                    "note": "Periodiškai patikrina priedų ir pagrindinės „BetterDiscord (BD)“ atnaujinimus."
                 },
                 "updateInterval": {
-                    "name": "",
-                    "note": ""
+                    "name": "Atnaujinimų tikrinimo intervalas",
+                    "note": "Kiek dažnai tikrinti priedų \/ pagrindinės atnaujinimus."
                 }
             },
             "customcss": {
-                "name": "",
+                "name": "Pasirinktinis CSS",
                 "customcss": {
-                    "name": "",
-                    "note": ""
+                    "name": "Pasirinktinis CSS",
+                    "note": "Įjungia pasirinktinio CSS kortelę"
                 },
                 "liveUpdate": {
-                    "name": "",
-                    "note": ""
+                    "name": "Tiesioginis atnaujinimas",
+                    "note": "Atnaujina CSS, kol rašote."
                 },
                 "startDetached": {
-                    "name": "",
-                    "note": ""
+                    "name": "Pradėti atskirai",
+                    "note": "Paspaudus pasirinktinio CSS kortelę, rengyklė atsiveria atskirame lange."
                 },
                 "nativeOpen": {
-                    "name": "",
-                    "note": ""
+                    "name": "Atverti vietiniame rengyklėje",
+                    "note": "Paspaudus pasirinktinio CSS kortelę, jūsų pasirinktinis CSS atsiveria vietiniame rengyklėje."
                 },
                 "openAction": {
-                    "name": "",
+                    "name": "Rengyklės vieta",
                     "note": "",
                     "options": {
                         "settings": "",
@@ -499,5 +499,32 @@
         "report": "",
         "safeMode": "",
         "joinSupport": ""
+    },
+    "Table": {
+        "search": "",
+        "noMatches": "",
+        "none": "",
+        "duplicate": "",
+        "delete": "",
+        "emptyTitle": "",
+        "emptyBody": "",
+        "add": "",
+        "rowActions": "",
+        "reorder": "",
+        "actionsFor": "Veiksmai eilutei {{index}}",
+        "remove": "Šalinti {{name}}",
+        "count": "{{count}} {{name}}",
+        "item": {
+            "one": "elementas",
+            "few": "elementai",
+            "many": "elemento",
+            "other": "elementų"
+        },
+        "selected": {
+            "one": "{{count}} pasirinktas",
+            "few": "{{count}} pasirinkti",
+            "many": "{{count}} pasirinkta",
+            "other": "{{count}} pasirinkta"
+        }
     }
 }
