@@ -1,4 +1,4 @@
-import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
+import React, {useRef, useState} from "react";
 import DiscordModules from "@modules/discordmodules";
 import {t} from "@common/i18n";
 import {CheckIcon, PipetteIcon} from "lucide-react";
@@ -6,6 +6,7 @@ import type {Color as ColorType, HexString} from "@data/settings";
 import {splitAlpha, toPickerHex} from "@utils/color";
 import {useItemProps, type BaseSettingProps} from "./utils";
 import ColorPopout from "./colorpopout";
+import {useAnchorPopover, usePopoverEscape} from "./dropdown";
 
 const defaultColors = [1752220, 3066993, 3447003, 10181046, 15277667, 15844367, 15105570, 15158332, 9807270, 6323595, 1146986, 2067276, 2123412, 7419530, 11342935, 12745742, 11027200, 10038562, 9936031, 5533306];
 
@@ -64,37 +65,9 @@ export default function ColorPicker(props: ColorpickerProps) {
     const popoutRef = useRef<HTMLDivElement>(null);
     const [isOpen, setIsOpen] = useState(false);
 
-    // The face opens the popout, the same way BD's dropdown opens its list, and the popout closes once the face
-    // scrolls out of view
-    useLayoutEffect(() => {
-        const face = faceRef.current;
-        const popout = popoutRef.current;
-        if (!face || !popout) return;
-
-        face.popoverTargetElement = popout;
-        face.popoverTargetAction = "toggle";
-
-        const observer = new IntersectionObserver(([entry]) => {
-            if (!entry.isIntersecting) popout.togglePopover(false);
-        });
-        observer.observe(face);
-        return () => observer.disconnect();
-    }, []);
-
-    // Discord's modal closes on Escape too, so while the popout is open it takes the key first and closes only itself
-    useEffect(() => {
-        if (!isOpen) return;
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") return;
-            event.stopImmediatePropagation();
-            event.preventDefault();
-            const hadFocus = popoutRef.current?.contains(document.activeElement);
-            popoutRef.current?.hidePopover();
-            if (hadFocus) faceRef.current?.focus();
-        };
-        document.addEventListener("keydown", onKeyDown, true);
-        return () => document.removeEventListener("keydown", onKeyDown, true);
-    }, [isOpen]);
+    // The face opens the popout, the same way BD's dropdown opens its list
+    useAnchorPopover(faceRef, popoutRef);
+    usePopoverEscape(isOpen, faceRef, popoutRef);
 
     return <div className={`bd-color-picker-container${disabled ? " bd-color-picker-disabled" : ""}`}>
         <div className="bd-color-picker-controls">

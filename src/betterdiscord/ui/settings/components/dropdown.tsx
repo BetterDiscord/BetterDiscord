@@ -1,4 +1,4 @@
-import React, {useId, useLayoutEffect, useRef, useState} from "react";
+import React, {useEffect, useId, useLayoutEffect, useRef, useState} from "react";
 import clsx from "clsx";
 import {CheckIcon, ChevronDown} from "lucide-react";
 import {t} from "@common/i18n";
@@ -41,6 +41,28 @@ export function useAnchorPopover(buttonRef: React.RefObject<HTMLButtonElement | 
         observer.observe(button);
         return () => observer.disconnect();
     }, [buttonRef, popoverRef]);
+}
+
+/**
+ * Takes Escape while a popover is open, before anything else on the page sees it. Discord's settings close on
+ * Escape too, so without this one press would close both. It listens on the document instead of the popover,
+ * because focus can still be on the button that opened it. Focus goes back to that button when it was inside the
+ * popover.
+ */
+export function usePopoverEscape(isOpen: boolean, buttonRef: React.RefObject<HTMLButtonElement | null>, popoverRef: React.RefObject<HTMLElement | null>) {
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== "Escape") return;
+            event.stopImmediatePropagation();
+            event.preventDefault();
+            const hadFocus = popoverRef.current?.contains(document.activeElement);
+            popoverRef.current?.hidePopover();
+            if (hadFocus) buttonRef.current?.focus();
+        };
+        document.addEventListener("keydown", onKeyDown, true);
+        return () => document.removeEventListener("keydown", onKeyDown, true);
+    }, [isOpen, buttonRef, popoverRef]);
 }
 
 function optionIcon(icon?: string) {
@@ -106,6 +128,7 @@ export default function Select(props: SelectProps) {
     };
 
     useAnchorPopover(selectRef, optionsRef);
+    usePopoverEscape(isOpen, selectRef, optionsRef);
 
     const toggle = useCallbackRef((event: React.ToggleEvent<HTMLDivElement>) => {
         const open = event.newState === "open";
@@ -156,10 +179,6 @@ export default function Select(props: SelectProps) {
         }
         else if (event.key === "Tab") {
             optionsRef.current?.togglePopover(false);
-        }
-        else if (event.key === "Escape") {
-            // The popover closes itself, and Discord's settings shouldn't also take the Escape
-            event.stopPropagation();
         }
     });
 
