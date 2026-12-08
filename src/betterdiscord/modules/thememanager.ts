@@ -7,7 +7,7 @@ import {type Addon} from "@typed/addon";
 import DOMManager from "./dommanager";
 import {t} from "@common/i18n";
 import {parseThemeSettings, type RootValue} from "./themes/settings";
-import {findControlFallbacks, findRootDefaults, readRegisteredProperties, removeDroppedSettings} from "./themes/browsercheck";
+import {findRootDefaults, readRegisteredProperties, removeDroppedSettings} from "./themes/browsercheck";
 import {probeValues} from "./themes/probe";
 import ThemeValues from "./themes/store";
 import type {ThemeSetting, ThemeSettingWarning} from "./themes/types";
@@ -75,7 +75,6 @@ class ThemeManager extends AddonManager<Theme> {
             const {settings, warnings} = removeDroppedSettings(theme.properties ?? [], readRegisteredProperties(style.sheet));
             theme.properties = settings;
             warnings.push(...findRootDefaults(settings, rootValues, entries => probeValues(theme.id, settings, entries)));
-            warnings.push(...findControlFallbacks(settings));
             warnings.sort((a, b) => a.line - b.line);
             this.logSettingWarnings(theme, warnings);
         }
