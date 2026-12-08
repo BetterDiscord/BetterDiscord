@@ -264,19 +264,38 @@ interface TextSettingProps {
     read(value: string): string;
     write(text: string): string;
     apply: ApplyValue;
+
+    /**
+     * Applies the text only on Enter or when the field loses focus, instead of on every keystroke. A link field
+     * needs it, because every half-typed link is a valid relative URL that the page would request.
+     */
+    appliesOnCommit?: boolean;
 }
 
 /** A text field that keeps what the user typed, even when it's invalid, until the value changes from somewhere else. */
-function TextSetting({id, value, read, write, apply}: TextSettingProps) {
+function TextSetting({id, value, read, write, apply, appliesOnCommit = false}: TextSettingProps) {
     // What the user typed, and the applied value it goes with
     const [draft, setDraft] = useState<{text: string; value: string;} | null>(null);
+    const isDraftCurrent = draft?.value === value;
 
-    const change = (text: string) => {
+    const applyText = (text: string) => {
         const newValue = apply(write(text));
         setDraft({text, value: newValue ?? value});
     };
 
-    return <Textbox id={id} value={draft?.value === value ? draft.text : read(value)} onChange={change} />;
+    const change = (text: string) => {
+        if (appliesOnCommit) setDraft({text, value});
+        else applyText(text);
+    };
+
+    const commit = () => {
+        if (appliesOnCommit && isDraftCurrent && write(draft.text) !== value) applyText(draft.text);
+    };
+
+    // React's blur bubbles, so the wrapper catches it without a prop on the shared `Textbox`
+    return <div className="bd-theme-text-field" onBlur={commit}>
+        <Textbox id={id} value={isDraftCurrent ? draft.text : read(value)} onChange={change} onKeyDown={e => e.key === "Enter" && commit()} />
+    </div>;
 }
 
 /** The formats the image store accepts, so the file dialog offers them first. */
@@ -332,7 +351,7 @@ function UrlSetting({id, value, savedValue, initialValue, apply}: UrlSettingProp
                         <XIcon size="16px" />
                     </button>
                 </div>
-                : <TextSetting id={id} value={value} read={readCssUrl} write={writeCssUrl} apply={apply} />}
+                : <TextSetting id={id} value={value} read={readCssUrl} write={writeCssUrl} apply={apply} appliesOnCommit={true} />}
             <Button size={Button.Sizes.NONE} color={Button.Colors.PRIMARY} className="bd-theme-url-browse" onClick={() => inputRef.current?.click()}>
                 {t("Settings.browse")}
             </Button>
