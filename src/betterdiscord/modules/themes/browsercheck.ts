@@ -70,7 +70,7 @@ export function removeDroppedSettings(settings: ThemeSetting[], registered: Regi
         warnings.push({
             property: setting.property,
             line: setting.line,
-            message: "was dropped by the browser, usually because its initial value doesn't match its syntax, so it gets no setting."
+            message: "was dropped by the browser, so it gets no setting. Check that the name starts with `--`, that `inherits` is there, and that `initial-value` fits the syntax (keywords are case-sensitive) without `em`, `rem`, `ch` or `var()`. The syntax can't use keywords such as `inherit` or `default`."
         });
     }
 

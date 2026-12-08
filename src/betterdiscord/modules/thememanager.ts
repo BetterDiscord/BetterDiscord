@@ -48,6 +48,8 @@ class ThemeManager extends AddonManager<Theme> {
         theme.css = theme.fileContent!;
         delete theme.fileContent;
 
+        // Parsing leaves most rule checks to the browser, so `startAddon` must run the browser check before the
+        // panel or the values store reads these settings
         const {settings, warnings, rootValues} = parseThemeSettings(theme.css);
         theme.properties = settings;
         this.logSettingWarnings(theme, warnings);

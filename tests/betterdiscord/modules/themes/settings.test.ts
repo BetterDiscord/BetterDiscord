@@ -153,6 +153,20 @@ describe("parseThemeSettings", () => {
             expect(settingFor({"syntax": `"a | b | c | <color>"`, "initial-value": "a"}).syntax).toEqual({raw: "a | b | c | <color>", keywords: ["a", "b", "c"], type: "color"});
         });
 
+        test("keywords keep their case", () => {
+            expect(settingFor({"syntax": `"Dark | light"`, "initial-value": "Dark"}).syntax.keywords).toEqual(["Dark", "light"]);
+        });
+
+        test("currentcolor is fine", () => {
+            expect(settingFor({"syntax": `"<color>"`, "initial-value": "currentcolor"})).toBeDefined();
+        });
+
+        test("px, vw, vh and % initial values are fine", () => {
+            for (const value of ["2px", "10vw", "5vh", "50%"]) {
+                expect(settingFor({"syntax": `"<length-percentage>"`, "initial-value": value})).toBeDefined();
+            }
+        });
+
         test("a valid rule logs no warnings", () => {
             expect(warningsFor(rule("--x", {"syntax": `"<color>"`, "initial-value": "red"}))).toEqual([]);
         });
@@ -328,16 +342,30 @@ describe("parseThemeSettings", () => {
             ["a list with +", `"<color>+"`, "red", "lists"],
             ["a list with #", `"<length>#"`, "1px", "lists"],
             ["the universal syntax", `"*"`, "red", "universal"],
-            ["<image>", `"<image>"`, "none", "isn't a supported type"],
-            ["<custom-ident>", `"<custom-ident>"`, "a", "isn't a supported type"],
-            ["<resolution>", `"<resolution>"`, "1dppx", "isn't a supported type"],
-            ["<transform-list>", `"<transform-list>"`, "none", "isn't a supported type"]
+            ["<image>", `"<image>"`, "none", "isn't a type BD has a control for"],
+            ["<custom-ident>", `"<custom-ident>"`, "a", "isn't a type BD has a control for"],
+            ["<resolution>", `"<resolution>"`, "1dppx", "isn't a type BD has a control for"],
+            ["<transform-list>", `"<transform-list>"`, "none", "isn't a type BD has a control for"]
         ])("%s", (_, syntax, initialValue, reason) => {
             const source = rule("--x", {"syntax": syntax, "initial-value": initialValue});
             const {settings, warnings} = parseThemeSettings(source);
             expect(settings).toEqual([]);
             expect(warnings).toHaveLength(1);
             expect(warnings[0]).toMatchObject({property: "--x", line: 1});
+            expect(warnings[0].message).toContain(reason);
+        });
+
+        test.each([
+            ["no initial-value", {syntax: `"<color>"`}, "needs a quoted `syntax` and an `initial-value`"],
+            ["no syntax", {"initial-value": "red"}, "needs a quoted `syntax` and an `initial-value`"],
+            ["an unquoted syntax", {"syntax": "<color>", "initial-value": "red"}, "needs a quoted `syntax` and an `initial-value`"],
+            ["a hex list", {"syntax": `"#ff0000 | #00ff00"`, "initial-value": "#ff0000"}, "palette"],
+            ["a misspelled type",{"syntax": `"<colour>"`, "initial-value": "red"}, "isn't a type BD has a control for"],
+            ["an empty syntax option", {"syntax": `"a | | b"`, "initial-value": "a"}, "isn't a `<type>` or a keyword"]
+        ])("%s", (_, descriptors, reason) => {
+            const {settings, warnings} = parseThemeSettings(rule("--x", descriptors as Record<string, string | null>));
+            expect(settings).toEqual([]);
+            expect(warnings).toHaveLength(1);
             expect(warnings[0].message).toContain(reason);
         });
 
@@ -361,53 +389,6 @@ describe("parseThemeSettings", () => {
             const unnamed = rule("--x", {"syntax": `"<color>"`, "initial-value": "red", "name": null});
             expect(warningsFor(`@media print { ${unnamed} }`)).toEqual([]);
         });
-    });
-
-    describe("dropped by the browser", () => {
-        test.each([
-            ["no inherits", {"syntax": `"<color>"`, "initial-value": "red", "inherits": null}, "no `inherits`"],
-            ["no initial-value", {syntax: `"<color>"`}, "no `initial-value`"],
-            ["no syntax", {"initial-value": "red"}, "no `syntax`"],
-            ["an unquoted syntax", {"syntax": "<color>", "initial-value": "red"}, "quoted string"],
-            ["inherits that isn't a boolean", {"syntax": `"<color>"`, "initial-value": "red", "inherits": "yes"}, "`true` or `false`"],
-            ["an initial value outside the keywords", {"syntax": `"light | dark"`, "initial-value": "blue"}, "isn't one of the keywords"],
-            ["a hex list", {"syntax": `"#ff0000 | #00ff00"`, "initial-value": "#ff0000"}, "palette"],
-            ["an em initial value", {"syntax": `"<length>"`, "initial-value": "2em"}, "depends on the element"],
-            ["a rem initial value", {"syntax": `"<length>"`, "initial-value": "1rem"}, "depends on the element"],
-            ["a ch initial value", {"syntax": `"<length>"`, "initial-value": "1ch"}, "depends on the element"],
-            ["a var() initial value", {"syntax": `"<length>"`, "initial-value": "var(--b)"}, "depends on the element"],
-            ["CSS-wide keywords", {"syntax": `"inherit | initial"`, "initial-value": "initial"}, "reserved keyword `inherit`"],
-            ["the default keyword", {"syntax": `"default | fancy"`, "initial-value": "fancy"}, "reserved keyword `default`"],
-            ["a type the browser doesn't know", {"syntax": `"<colour>"`, "initial-value": "red"}, "isn't a type the browser knows"],
-            ["an empty syntax option", {"syntax": `"a | | b"`, "initial-value": "a"}, "empty option"]
-        ])("%s", (_, descriptors, reason) => {
-            const {settings, warnings} = parseThemeSettings(rule("--x", descriptors as Record<string, string | null>));
-            expect(settings).toEqual([]);
-            expect(warnings).toHaveLength(1);
-            expect(warnings[0].message).toContain(reason);
-        });
-
-        test("keywords are case-sensitive", () => {
-            const source = rule("--x", {"syntax": `"Dark | light"`, "initial-value": "dark"});
-            expect(parseThemeSettings(source).settings).toEqual([]);
-            expect(settingFor({"syntax": `"Dark | light"`, "initial-value": "Dark"}).syntax.keywords).toEqual(["Dark", "light"]);
-        });
-
-        test("currentcolor is fine", () => {
-            expect(settingFor({"syntax": `"<color>"`, "initial-value": "currentcolor"})).toBeDefined();
-        });
-
-        test("px, vw, vh and % initial values are fine", () => {
-            for (const value of ["2px", "10vw", "5vh", "50%"]) {
-                expect(settingFor({"syntax": `"<length-percentage>"`, "initial-value": value})).toBeDefined();
-            }
-        });
-
-        test("a property name without dashes", () => {
-            const {settings, warnings} = parseThemeSettings(rule("accent", {"syntax": `"<color>"`, "initial-value": "red"}));
-            expect(settings).toEqual([]);
-            expect(warnings[0].message).toContain("`--`");
-        });
 
         test("a rule inside a style rule is ignored, and a top-level copy still counts", () => {
             const good = rule("--x", {"syntax": `"<color>"`, "initial-value": "red"});
@@ -415,6 +396,31 @@ describe("parseThemeSettings", () => {
             expect(settings).toHaveLength(1);
             expect(warnings).toHaveLength(1);
             expect(warnings[0].message).toContain("style rule `.a`");
+        });
+    });
+
+    // The browser drops these rules, and the browser check then removes their settings and warns. happy-dom can't
+    // run the browser check, so these tests only show that parsing keeps the settings without a warning.
+    describe("left to the browser check", () => {
+        test.each([
+            ["no inherits", {"syntax": `"<color>"`, "initial-value": "red", "inherits": null}],
+            ["inherits that isn't a boolean", {"syntax": `"<color>"`, "initial-value": "red", "inherits": "yes"}],
+            ["an initial value outside the keywords", {"syntax": `"light | dark"`, "initial-value": "blue"}],
+            ["a keyword in the wrong case", {"syntax": `"Dark | light"`, "initial-value": "dark"}],
+            ["an em initial value", {"syntax": `"<length>"`, "initial-value": "2em"}],
+            ["a var() initial value", {"syntax": `"<length>"`, "initial-value": "var(--b)"}],
+            ["CSS-wide keywords", {"syntax": `"inherit | initial"`, "initial-value": "initial"}],
+            ["the default keyword", {"syntax": `"default | fancy"`, "initial-value": "fancy"}]
+        ])("%s", (_, descriptors) => {
+            const {settings, warnings} = parseThemeSettings(rule("--x", descriptors as Record<string, string | null>));
+            expect(settings).toHaveLength(1);
+            expect(warnings).toEqual([]);
+        });
+
+        test("a property name without dashes", () => {
+            const {settings, warnings} = parseThemeSettings(rule("accent", {"syntax": `"<color>"`, "initial-value": "red"}));
+            expect(settings).toHaveLength(1);
+            expect(warnings).toEqual([]);
         });
     });
 

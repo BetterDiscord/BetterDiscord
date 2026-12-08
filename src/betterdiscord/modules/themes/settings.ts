@@ -21,12 +21,6 @@ export interface ThemeSettingsResult {
 /** Data types that get a control, by the name inside `<…>`. */
 const supportedTypes = new Set<string>(["color", "length", "percentage", "length-percentage", "number", "integer", "angle", "time", "string", "url"]);
 
-/** Data types the browser accepts in `syntax` but BD has no control for. */
-const unsupportedTypes = new Set<string>(["image", "custom-ident", "resolution", "transform-list", "transform-function"]);
-
-/** Keywords the browser refuses as syntax options. */
-const reservedKeywords = new Set<string>(["inherit", "initial", "unset", "revert", "revert-layer", "default"]);
-
 const numericTypes = new Set<ThemeSettingType>(["length", "percentage", "length-percentage", "number", "integer", "angle", "time"]);
 
 /**
@@ -45,7 +39,6 @@ const typeUnits: Partial<Record<ThemeSettingType, string[]>> = {
 const groupingAtRules = new Set(["layer", "scope"]);
 
 const identPattern = /^(?:--|-?(?:[a-zA-Z_]|[^\0-\x7F]|\\.))(?:[\w-]|[^\0-\x7F]|\\.)*$/;
-const elementDependentPattern = /\bvar\(|\battr\(|\benv\(|\d(?:em|rem|ex|rex|ch|rch|cap|rcap|ic|ric|lh|rlh)\b/i;
 
 const ignoredRuleSuffix = "so the browser ignores this rule";
 
@@ -135,7 +128,12 @@ function pickWinner(property: string, copies: ScannedPropertyRule[], warnings: T
     return registered[registered.length - 1] ?? null;
 }
 
-/** Checks one rule's descriptors and builds its setting, or adds a warning and returns null. */
+/**
+ * Checks one rule's descriptors and builds its setting, or adds a warning and returns null. It only checks what
+ * BD needs on top of the browser's own checks. The browser drops a rule with a bad name, a missing `inherits`, a
+ * reserved keyword in its syntax, or an `initial-value` that doesn't fit its syntax, and the browser check then
+ * removes its setting.
+ */
 function validateRule(rule: ScannedPropertyRule, warnings: ThemeSettingWarning[]): ThemeSetting | null {
     const {property, descriptors, line} = rule;
     const warn = (message: string) => {
@@ -144,33 +142,21 @@ function validateRule(rule: ScannedPropertyRule, warnings: ThemeSettingWarning[]
     };
 
     if (!("name" in descriptors)) return null;
-    if (!property.startsWith("--")) return warn(`isn't a custom property name, which must start with \`--\`, ${ignoredRuleSuffix}.`);
     const name = readText(descriptors.name);
     if (!name) return warn("has an empty `name`, so it gets no setting.");
 
-    if (!("syntax" in descriptors)) return warn(`has no \`syntax\` descriptor, ${ignoredRuleSuffix}.`);
-    if (!("inherits" in descriptors)) return warn(`has no \`inherits\` descriptor, ${ignoredRuleSuffix}.`);
+    // Without a quoted `syntax` and an `initial-value` there's nothing to build a setting from, so the rule never
+    // reaches the browser check and the warning has to come from here
+    const rawSyntax = "syntax" in descriptors ? parseCssString(descriptors.syntax) : null;
+    const initialValue = descriptors["initial-value"];
+    if (rawSyntax === null || !initialValue) return warn(`needs a quoted \`syntax\` and an \`initial-value\`, ${ignoredRuleSuffix}.`);
 
-    const rawSyntax = parseCssString(descriptors.syntax);
-    if (rawSyntax === null) return warn(`has a \`syntax\` that isn't a quoted string, ${ignoredRuleSuffix}.`);
-
-    const inherits = descriptors.inherits.toLowerCase();
-    if (inherits !== "true" && inherits !== "false") return warn(`has \`inherits: ${descriptors.inherits}\`, but it must be \`true\` or \`false\`, ${ignoredRuleSuffix}.`);
-    if (inherits === "false") return warn("has `inherits: false`, so it gets no setting, because BD sets values on `:root` and only an inheriting property passes them down to the page.");
+    if (descriptors.inherits?.trim().toLowerCase() === "false") {
+        return warn("has `inherits: false`, so it gets no setting, because BD sets values on `:root` and only an inheriting property passes them down to the page.");
+    }
 
     const syntax = parseSyntax(rawSyntax.trim());
     if ("problem" in syntax) return warn(syntax.problem);
-
-    if (!("initial-value" in descriptors) || !descriptors["initial-value"]) return warn(`has no \`initial-value\`, ${ignoredRuleSuffix}.`);
-    const initialValue = descriptors["initial-value"];
-
-    if (elementDependentPattern.test(withoutStrings(initialValue))) {
-        return warn(`has the initial value \`${initialValue}\`, which depends on the element (\`em\`, \`rem\`, \`ch\` or \`var()\`), ${ignoredRuleSuffix}.`);
-    }
-
-    if (!syntax.type && !syntax.keywords.includes(initialValue)) {
-        return warn(`has the initial value \`${initialValue}\`, which isn't one of the keywords in its syntax (they're case-sensitive), ${ignoredRuleSuffix}.`);
-    }
 
     const setting: ThemeSetting = {
         property,
@@ -205,11 +191,6 @@ function validateRule(rule: ScannedPropertyRule, warnings: ThemeSettingWarning[]
     return setting;
 }
 
-/** Removes quoted strings and `url()` contents, so a check for units or functions only sees real values. */
-function withoutStrings(value: string) {
-    return value.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\burl\([^)]*\)/gi, "\"\"");
-}
-
 /** Reads a `name`, `note` or `group` value, which may be a quoted string or plain text. */
 function readText(raw: string) {
     return (parseCssString(raw) ?? raw).trim();
@@ -223,8 +204,6 @@ function parseSyntax(raw: string): ThemeSettingSyntax | {problem: string;} {
     const types = new Set<string>();
 
     for (const component of splitTopLevel(raw, "|")) {
-        if (!component) return {problem: `has an empty option in its syntax \`${raw}\`, ${ignoredRuleSuffix}.`};
-
         if (component.endsWith("+") || component.endsWith("#")) {
             const inner = component.slice(0, -1);
             if (inner.startsWith("<") || identPattern.test(inner)) return {problem: `has the list syntax \`${component}\`, and lists of values aren't supported, so it gets no setting.`};
@@ -232,18 +211,16 @@ function parseSyntax(raw: string): ThemeSettingSyntax | {problem: string;} {
 
         if (component.startsWith("<") && component.endsWith(">")) {
             const type = component.slice(1, -1).trim();
-            if (unsupportedTypes.has(type)) return {problem: `uses \`<${type}>\`, which isn't a supported type, so it gets no setting.`};
-            if (!supportedTypes.has(type)) return {problem: `uses \`<${type}>\`, which isn't a type the browser knows, ${ignoredRuleSuffix}.`};
+            if (!supportedTypes.has(type)) return {problem: `uses \`<${type}>\`, which isn't a type BD has a control for, so it gets no setting.`};
             types.add(type);
             continue;
         }
 
-        if (component.startsWith("#")) {
-            return {problem: `has \`${component}\` in its syntax. A syntax option must be a \`<type>\` or a keyword, and a hex color is neither, ${ignoredRuleSuffix}. Preset colors go in \`palette\`.`};
+        // Keeps `keywords` to real identifiers. This also catches an empty option and a hex color.
+        if (!identPattern.test(component)) {
+            const hint = component.startsWith("#") ? " Preset colors go in `palette`." : "";
+            return {problem: `has an option in its syntax \`${raw}\` that isn't a \`<type>\` or a keyword, ${ignoredRuleSuffix}.${hint}`};
         }
-
-        if (!identPattern.test(component)) return {problem: `has \`${component}\` in its syntax, which isn't a \`<type>\` or a keyword, ${ignoredRuleSuffix}.`};
-        if (reservedKeywords.has(component.toLowerCase())) return {problem: `has the reserved keyword \`${component}\` in its syntax, ${ignoredRuleSuffix}.`};
 
         keywords.push(component);
     }
