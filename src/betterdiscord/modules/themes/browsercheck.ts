@@ -1,4 +1,5 @@
 import {pickControl, pickerHex, readNumber, type ReadColor} from "./panel";
+import {collapseWhitespace} from "./scanner";
 import type {RootValue} from "./settings";
 import type {ThemeSetting, ThemeSettingWarning} from "./types";
 import type {ProbeVerdict} from "./values";
@@ -57,9 +58,9 @@ export function removeDroppedSettings(settings: ThemeSetting[], registered: Regi
     for (const setting of settings) {
         const rule = lastByName.get(setting.property);
         const isKept = rule
-            && collapse(rule.syntax.replace(/^["']|["']$/g, "")) === collapse(setting.syntax.raw)
+            && collapseWhitespace(rule.syntax.replace(/^["']|["']$/g, "")) === collapseWhitespace(setting.syntax.raw)
             && rule.inherits
-            && collapse(rule.initialValue ?? "") === collapse(setting.initialValue);
+            && collapseWhitespace(rule.initialValue ?? "") === collapseWhitespace(setting.initialValue);
 
         if (isKept) {
             kept.push(setting);
@@ -151,8 +152,4 @@ export function findControlFallbacks(settings: ThemeSetting[], readColor?: ReadC
     }
 
     return warnings;
-}
-
-function collapse(text: string) {
-    return text.replace(/\s+/g, " ").trim();
 }

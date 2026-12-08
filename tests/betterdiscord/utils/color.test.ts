@@ -20,7 +20,10 @@ describe("readHex", () => {
         expect(readHex(" 5865F2 ", false)).toBe("#5865f2");
     });
 
-    test("reads 8 digits only when alpha is allowed", () => {
+    test("reads 4 and 8 digits only when alpha is allowed", () => {
+        expect(readHex("#f0a8", true)).toBe("#ff00aa88");
+        expect(readHex("#f0af", true)).toBe("#ff00aa");
+        expect(readHex("#f0a8", false)).toBeNull();
         expect(readHex("#5865f280", true)).toBe("#5865f280");
         expect(readHex("#5865f2ff", true)).toBe("#5865f2");
         expect(readHex("#5865f280", false)).toBeNull();

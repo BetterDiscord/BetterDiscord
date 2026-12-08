@@ -1,5 +1,7 @@
 import {hasThemeSettings} from "./settings";
-import {parseCssString} from "./scanner";
+import {parseCssString, readDimension} from "./scanner";
+import {readHex, withAlpha} from "@utils/color";
+import type {HexString} from "@data/settings";
 import type {Theme} from "@modules/thememanager";
 import type {ThemeSetting} from "./types";
 
@@ -186,18 +188,15 @@ export function keywordLabel(keyword: string) {
     return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-const numberPattern = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
-
 /**
  * Reads a value such as `12px` as a number and one of the given units. Returns null for anything else, such as
  * another unit or `calc()`, so the panel can fall back to a text field. A plain `0` counts as the first unit.
  */
 export function readNumber(value: string, units: readonly string[]) {
-    const match = numberPattern.exec(value.trim());
-    if (!match) return null;
+    const dimension = readDimension(value);
+    if (!dimension) return null;
 
-    const number = Number(match[1]);
-    const unit = match[2].toLowerCase();
+    const {value: number, unit} = dimension;
     if (units.length === 0) return unit ? null : {number, unit};
     if (units.includes(unit)) return {number, unit};
     if (unit === "" && number === 0) return {number, unit: units[0]};
@@ -255,8 +254,8 @@ export type ReadColor = (value: string) => string | null;
  */
 export function pickerHex(value: string, readColor: ReadColor = readCanvasColor): string | null {
     const color = value.trim().toLowerCase();
-    if (/^#[0-9a-f]{3,4}$/.test(color)) return trimOpaque("#" + [...color.slice(1)].map(c => c + c).join(""));
-    if (/^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/.test(color)) return trimOpaque(color);
+    // Only a value that starts with `#` is a hex, because `readHex` would also read a keyword such as `fed` as one
+    if (color.startsWith("#")) return readHex(color, true);
 
     const isPlainColor = /^(?:[a-z]+|(?:rgba?|hsla?)\([^()]*\))$/.test(color) && color !== "currentcolor";
     if (!isPlainColor) return null;
@@ -266,14 +265,8 @@ export function pickerHex(value: string, readColor: ReadColor = readCanvasColor)
 
     const match = read && /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(read);
     if (!match) return null;
-    const bytes = [match[1], match[2], match[3]].map(Number);
-    if (match[4] !== undefined) bytes.push(Math.round(Number(match[4]) * 255));
-    return trimOpaque("#" + bytes.map(b => b.toString(16).padStart(2, "0")).join(""));
-}
-
-/** Drops a fully opaque alpha, so `#5865f2ff` and `#5865f2` are the same value. */
-function trimOpaque(hex: string) {
-    return hex.length === 9 && hex.endsWith("ff") ? hex.slice(0, 7) : hex;
+    const hex = "#" + [match[1], match[2], match[3]].map(b => Number(b).toString(16).padStart(2, "0")).join("");
+    return withAlpha(hex as HexString, Number(match[4] ?? 1));
 }
 
 let canvasContext: CanvasRenderingContext2D | null | undefined;

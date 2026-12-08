@@ -1,4 +1,4 @@
-import {parseCssString, scanCss, splitTopLevel, type ScanContext, type ScannedDeclaration, type ScannedPropertyRule} from "./scanner";
+import {collapseWhitespace, parseCssString, readDimension, scanCss, splitTopLevel, type ScanContext, type ScannedDeclaration, type ScannedPropertyRule} from "./scanner";
 import type {ThemeSetting, ThemeSettingRange, ThemeSettingSyntax, ThemeSettingType, ThemeSettingWarning} from "./types";
 
 /**
@@ -45,7 +45,6 @@ const typeUnits: Partial<Record<ThemeSettingType, string[]>> = {
 const groupingAtRules = new Set(["layer", "scope"]);
 
 const identPattern = /^(?:--|-?(?:[a-zA-Z_]|[^\0-\x7F]|\\.))(?:[\w-]|[^\0-\x7F]|\\.)*$/;
-const numberPattern = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 const elementDependentPattern = /\bvar\(|\battr\(|\benv\(|\d(?:em|rem|ex|rex|ch|rch|cap|rcap|ic|ric|lh|rlh)\b/i;
 
 const ignoredRuleSuffix = "so the browser ignores this rule";
@@ -287,9 +286,9 @@ function readRange(rule: ScannedPropertyRule, syntax: ThemeSettingSyntax, units:
 
     const parsed: ParsedRange = {};
     for (const key of keys) {
-        const match = numberPattern.exec(descriptors[key]);
-        if (!match) return warn(`has \`${key}: ${descriptors[key]}\`, which isn't a number, so BD ignores its range.`);
-        parsed[key] = {value: Number(match[1]), unit: match[2].toLowerCase()};
+        const dimension = readDimension(descriptors[key]);
+        if (!dimension) return warn(`has \`${key}: ${descriptors[key]}\`, which isn't a number, so BD ignores its range.`);
+        parsed[key] = dimension;
     }
 
     const isNumberType = syntax.type === "number" || syntax.type === "integer";
@@ -352,11 +351,10 @@ function readRangeEnds(parsed: ParsedRange, units: string[], offered: string, wa
  */
 function outsideRangeMessage(setting: ThemeSetting) {
     const {range, units, initialValue} = setting;
-    const match = range && numberPattern.exec(initialValue);
-    if (!match) return null;
+    const dimension = range && readDimension(initialValue);
+    if (!dimension) return null;
 
-    const value = Number(match[1]);
-    const unit = match[2].toLowerCase();
+    const {value, unit} = dimension;
     const isInUnits = units.length ? units.includes(unit) || (unit === "" && value === 0) : unit === "";
     if (!isInUnits) return null;
 
@@ -401,10 +399,9 @@ function findOverrides(setting: ThemeSetting, declarations: ScannedDeclaration[]
 
 /** The plain `:root` and `html` declarations of a setting's variable whose text differs from its `initial-value`. */
 function findRootValues(setting: ThemeSetting, declarations: ScannedDeclaration[]): RootValue[] {
-    const collapse = (text: string) => text.replace(/\s+/g, " ");
     return declarations
         .filter(d => d.property === setting.property && !isInKeyframes(d) && !overrideReason(d))
-        .filter(d => collapse(d.value) !== collapse(setting.initialValue))
+        .filter(d => collapseWhitespace(d.value) !== collapseWhitespace(setting.initialValue))
         .map(d => ({property: d.property, value: d.value, line: d.line}));
 }
 

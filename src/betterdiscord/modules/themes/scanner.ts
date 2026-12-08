@@ -423,3 +423,19 @@ export function splitTopLevel(text: string, separator: string): string[] {
     parts.push(text.slice(start).trim());
     return parts;
 }
+
+const dimensionPattern = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
+
+/**
+ * Reads a plain number with an optional unit, such as `12px`, `-.5` or `50%`, and lowercases the unit. Returns null
+ * for anything else, such as `calc()`.
+ */
+export function readDimension(text: string): {value: number; unit: string;} | null {
+    const match = dimensionPattern.exec(text.trim());
+    return match && {value: Number(match[1]), unit: match[2].toLowerCase()};
+}
+
+/** Collapses each run of whitespace to one space and trims the ends, so values that differ only in spacing match. */
+export function collapseWhitespace(text: string) {
+    return text.replace(/\s+/g, " ").trim();
+}

@@ -302,5 +302,6 @@ describe("pickerHex", () => {
     test("refuses a value the browser refuses", () => {
         expect(pickerHex("notacolor", fakeCanvas)).toBeNull();
         expect(pickerHex("rgb(1 2)", fakeCanvas)).toBeNull();
+        expect(pickerHex("fed", fakeCanvas)).toBeNull();
     });
 });

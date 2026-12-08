@@ -20,12 +20,12 @@ export function withAlpha(hex: HexString, alpha: number): HexString {
 }
 
 /**
- * Reads a hex someone typed, with or without the `#`, in 3, 6 or (when alpha is allowed) 8 digits. Returns it
- * as a lowercase 6- or 8-digit hex, or null when it isn't one.
+ * Reads a hex someone typed, with or without the `#`, in 3 or 6 digits, or in 4 or 8 when alpha is allowed. Returns
+ * it as a lowercase 6- or 8-digit hex, or null when it isn't one. A fully opaque alpha is dropped.
  */
 export function readHex(text: string, allowAlpha: boolean): HexString | null {
-    const digits = text.trim().replace(/^#/, "").toLowerCase();
-    if (/^[0-9a-f]{3}$/.test(digits)) return `#${[...digits].map(d => d + d).join("")}` as HexString;
+    let digits = text.trim().replace(/^#/, "").toLowerCase();
+    if (/^[0-9a-f]{3,4}$/.test(digits)) digits = [...digits].map(d => d + d).join("");
     if (/^[0-9a-f]{6}$/.test(digits)) return `#${digits}` as HexString;
     if (allowAlpha && /^[0-9a-f]{8}$/.test(digits)) return withAlpha(`#${digits.slice(0, 6)}` as HexString, Number.parseInt(digits.slice(6), 16) / 255);
     return null;

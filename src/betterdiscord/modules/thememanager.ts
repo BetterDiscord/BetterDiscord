@@ -35,9 +35,6 @@ class ThemeManager extends AddonManager<Theme> {
      */
     private uncheckedThemes = new WeakMap<Theme, RootValue[]>();
 
-    /** The ids of the themes on the page, in the order they started. */
-    private runningThemes = new Set<string>();
-
     startAddons() {
         for (const addon of this.addonList) {
             if (!this.state[addon.id]) continue;
@@ -82,7 +79,6 @@ class ThemeManager extends AddonManager<Theme> {
         }
 
         this.warnSharedNames(theme);
-        this.runningThemes.add(theme.id);
 
         // After the browser check, so a value for a setting it removed isn't applied
         ThemeValues.apply(theme);
@@ -99,7 +95,6 @@ class ThemeManager extends AddonManager<Theme> {
 
         DOMManager.removeTheme(theme.slug + "-theme-container");
         ThemeValues.remove(theme);
-        this.runningThemes.delete(theme.id);
         Toasts.error(t("Addons.disabled", {name: theme.name, version: theme.version}));
 
         return true;
@@ -123,10 +118,8 @@ class ThemeManager extends AddonManager<Theme> {
         const names = new Set(theme.properties?.map(s => s.property));
         if (!names.size) return;
 
-        for (const id of this.runningThemes) {
-            const other = this.resolveAddon(id);
-            if (!other || other.id === theme.id) continue;
-
+        // An enabled theme that hasn't started yet has no `properties`, so it can't warn early
+        for (const other of this.addonList.filter(o => o.id !== theme.id && this.state[o.id])) {
             const shared = other.properties?.filter(s => names.has(s.property)).map(s => `\`${s.property}\``) ?? [];
             if (!shared.length) continue;
 
