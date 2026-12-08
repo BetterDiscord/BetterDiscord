@@ -15,7 +15,7 @@ export type ThemeSettingType =
     | "url";
 
 export interface ThemeSettingSyntax {
-    /** The syntax as written, without its quotes: `light | dark | <color>`. */
+    /** The syntax as written without its quotes, such as `light | dark | <color>`. */
     raw: string;
 
     /** Keyword options in source order, kept exactly as written because keywords are case-sensitive. */
@@ -36,7 +36,7 @@ export interface ThemeSettingRange {
 
 /** One `@property` rule that BD shows as a setting in the theme's panel. */
 export interface ThemeSetting {
-    /** The full custom property name, with its dashes: `--mytheme-accent`. */
+    /** The full custom property name with its dashes, such as `--mytheme-accent`. */
     property: string;
 
     syntax: ThemeSettingSyntax;

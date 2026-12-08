@@ -99,7 +99,7 @@
     margin-left: auto;
 }
 
-/* Unit picker: a segmented row of radio buttons */
+/* The unit picker is a segmented row of radio buttons */
 .bd-theme-unit-picker {
     display: inline-flex;
     overflow: hidden;
@@ -150,7 +150,7 @@
     display: flex;
 }
 
-/* Custom under radios: the type's control, greyed out and unclickable until Custom is picked */
+/* Under radios, the type's control is greyed out and unclickable until Custom is picked */
 .bd-theme-custom {
     min-width: 0;
     margin: 0;
@@ -186,7 +186,7 @@
 }
 
 /*
- * Custom with a dropdown: the type's control sits left of the dropdown. When the two don't fit on one line, the
+ * With a dropdown, the type's control sits left of the dropdown. When the two don't fit on one line, the
  * reversed wrap keeps the dropdown on the first line and puts the control under it.
  */
 .bd-theme-custom-beside {
@@ -205,7 +205,7 @@
     display: contents;
 }
 
-/* A link setting: the field or the picked image, with Browse beside it */
+/* A link setting shows the field or the picked image, with Browse beside it */
 .bd-theme-url {
     display: inline-flex;
     flex-direction: column;

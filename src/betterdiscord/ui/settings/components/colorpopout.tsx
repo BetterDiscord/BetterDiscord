@@ -22,8 +22,8 @@ export interface ColorPopoutProps {
 }
 
 /**
- * The inside of the color popout: a saturation and brightness square, a hue strip, an optional opacity strip, and
- * the hex as text. It keeps the hue while the color is grey, which the hex alone can't hold.
+ * The inside of the color popout, which holds a saturation and brightness square, a hue strip, an optional opacity
+ * strip, and the hex as text. It keeps the hue while the color is grey, which the hex alone can't hold.
  */
 export default function ColorPopout({value, alpha, onChange}: ColorPopoutProps) {
     const [opaqueValue, opacity] = splitAlpha(value);

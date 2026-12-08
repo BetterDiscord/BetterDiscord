@@ -65,9 +65,9 @@ export function writeSettingsTag(slug: string, values: Readonly<Record<string, s
 }
 
 /**
- * Finds the settings tag that a new tag for this theme goes before: the tag of the first theme that started after
- * this one and has a tag. It's null when there is none, or when the theme has no style tag, and the new tag then
- * goes last.
+ * Finds the settings tag that a new tag for this theme goes before, which is the tag of the first theme that
+ * started after this one and has a tag. It's null when there is none, or when the theme has no style tag, and the
+ * new tag then goes last.
  */
 function findNextSettingsTag(slug: string) {
     const styleTag = document.getElementById(DOMManager.escapeID(slug + styleTagSuffix));

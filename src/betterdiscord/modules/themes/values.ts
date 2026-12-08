@@ -70,8 +70,8 @@ export class ThemeValues extends Store {
     }
 
     /**
-     * The value the page uses for a setting: the applied value, or else the setting's default. A theme that isn't
-     * running has nothing on the page, so it always gets the default.
+     * The value the page uses for a setting, which is the applied value or else the setting's default. A theme that
+     * isn't running has nothing on the page, so it always gets the default.
      */
     getValue(theme: Theme, property: string) {
         const setting = theme.properties?.find(s => s.property === property);

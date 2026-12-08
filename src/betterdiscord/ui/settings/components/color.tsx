@@ -10,7 +10,6 @@ import {useAnchorPopover, usePopoverEscape} from "./dropdown";
 
 const defaultColors = [1752220, 3066993, 3447003, 10181046, 15277667, 15844367, 15105570, 15158332, 9807270, 6323595, 1146986, 2067276, 2123412, 7419530, 11342935, 12745742, 11027200, 10038562, 9936031, 5533306];
 
-// Swatches and defaults can be numbers such as `0x5865f2`
 const resolveColor = (color: ColorType): HexString => typeof color === "number" ? `#${color.toString(16).padStart(6, "0")}` : color;
 
 const getRGB = (color: HexString) => {
@@ -49,7 +48,6 @@ interface ColorpickerPropsBase {
 
 export type ColorpickerProps = ColorpickerPropsBase & BaseSettingProps<ColorType>;
 
-// The faces and swatches paint their color over a checkerboard, so a see-through color shows as one
 const faceStyle = (color: ColorType) => ({"--bd-picker-face": resolveColor(color)} as React.CSSProperties);
 
 export default function ColorPicker(props: ColorpickerProps) {
@@ -65,7 +63,6 @@ export default function ColorPicker(props: ColorpickerProps) {
     const popoutRef = useRef<HTMLDivElement>(null);
     const [isOpen, setIsOpen] = useState(false);
 
-    // The face opens the popout, the same way BD's dropdown opens its list
     useAnchorPopover(faceRef, popoutRef);
     usePopoverEscape(isOpen, faceRef, popoutRef);
 

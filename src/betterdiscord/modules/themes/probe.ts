@@ -76,7 +76,7 @@ function probeElement(name: string, value: string) {
     return element;
 }
 
-/** The hidden probe: a style tag of probe rules, and a parent element that holds the invalid keyword. */
+/** The hidden probe, which is a style tag of probe rules and a parent element that holds the invalid keyword. */
 function getHost() {
     const existing = document.getElementById(hostId);
     if (existing) return existing;

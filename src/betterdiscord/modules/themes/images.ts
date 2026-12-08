@@ -240,8 +240,8 @@ export function isImageRef(value: string) {
 }
 
 /**
- * What a `<url>` setting's control shows: the picked image, or the link field. The field says when the saved value
- * names a copy the page couldn't use, because the copy is missing.
+ * What a `<url>` setting's control shows, which is either the picked image or the link field. The field says when
+ * the saved value names a copy the page couldn't use, because the copy is missing.
  */
 export type UrlSettingView =
     | {kind: "image"; name: string;}

@@ -85,8 +85,7 @@ interface SettingRowProps {
 }
 
 /**
- * Sets a value and says what the page now uses: the new applied value, or null when the value was refused and
- * nothing changed.
+ * Sets a value and returns the value the page now uses, or null when the value was refused and nothing changed.
  */
 type ApplyValue = (value: string) => string | null;
 
@@ -192,9 +191,9 @@ function buildControl(setting: ThemeSetting, control: Exclude<ThemeControl, Cust
 }
 
 /**
- * Builds a `custom` control: its keywords and Custom, and the type's control. With a dropdown the type's control
- * shows beside it, on its left, once Custom is picked. Under radios it sits in the Custom option's row and is
- * greyed out until Custom is picked, showing the value Custom would apply.
+ * Builds a `custom` control, which is its keywords plus Custom, and the type's control. With a dropdown the type's
+ * control shows beside it, on its left, once Custom is picked. Under radios it sits in the Custom option's row and
+ * is greyed out until Custom is picked, showing the value Custom would apply.
  */
 function buildCustomControl(setting: ThemeSetting, control: CustomControl, custom: CustomChoice, value: string, apply: ApplyValue, savedValue: string | undefined): ReactNode {
     const options = [...control.options, {value: customOption, label: t("ThemeSettings.custom")}];
