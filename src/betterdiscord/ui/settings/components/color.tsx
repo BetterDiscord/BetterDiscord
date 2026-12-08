@@ -3,24 +3,14 @@ import DiscordModules from "@modules/discordmodules";
 import {t} from "@common/i18n";
 import {CheckIcon, PipetteIcon} from "lucide-react";
 import type {Color as ColorType, HexString} from "@data/settings";
-import {splitAlpha} from "@utils/color";
+import {splitAlpha, toPickerHex} from "@utils/color";
 import {useItemProps, type BaseSettingProps} from "./utils";
 import ColorPopout from "./colorpopout";
 
 const defaultColors = [1752220, 3066993, 3447003, 10181046, 15277667, 15844367, 15105570, 15158332, 9807270, 6323595, 1146986, 2067276, 2123412, 7419530, 11342935, 12745742, 11027200, 10038562, 9936031, 5533306];
 
-function resolveColor(color: ColorType, hex: false): number;
-function resolveColor(color: ColorType, hex?: true): HexString;
-function resolveColor(color: ColorType, hex = true): HexString | number {
-    switch (typeof color) {
-        case (hex && "number"): return `#${color.toString(16).padStart(6, "0")}`;
-        case (!hex && "string"): return Number.parseInt((color as HexString).replace("#", ""), 16);
-        case (!hex && "number"): return color;
-        case (hex && "string"): return color;
-
-        default: return color;
-    }
-};
+// Swatches and defaults can be numbers such as `0x5865f2`
+const resolveColor = (color: ColorType): HexString => typeof color === "number" ? `#${color.toString(16).padStart(6, "0")}` : color;
 
 const getRGB = (color: HexString) => {
     let result = /rgb\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*\)/.exec(color);
@@ -66,9 +56,9 @@ export default function ColorPicker(props: ColorpickerProps) {
     // Swatches and defaults can be numbers, so every pick goes out as a hex
     const {state, setState, disabled} = useItemProps<ColorType>(props, color => resolveColor(color));
 
-    const intValue: number = resolveColor(state, false);
-    const hexValue: HexString = resolveColor(state, true);
+    const hexValue = toPickerHex(resolveColor(state));
     const [opaqueValue] = splitAlpha(hexValue);
+    const isCurrent = (color: ColorType) => toPickerHex(resolveColor(color)) === hexValue;
 
     const faceRef = useRef<HTMLButtonElement>(null);
     const popoutRef = useRef<HTMLDivElement>(null);
@@ -110,9 +100,9 @@ export default function ColorPicker(props: ColorpickerProps) {
         <div className="bd-color-picker-controls">
             {defaultColor && <DiscordModules.Tooltip text={t("Settings.defaultColor")} position="bottom">
                 {tooltipProps => (
-                    <button {...tooltipProps} type="button" aria-label={t("Settings.defaultColor")} aria-pressed={intValue === resolveColor(defaultColor, false)} disabled={disabled} className="bd-color-picker-default" style={faceStyle(defaultColor)} onClick={() => setState(defaultColor)}>
-                        {intValue === resolveColor(defaultColor, false)
-                            ? <CheckIcon size="25px" color={getContrastColor(resolveColor(defaultColor, true))} />
+                    <button {...tooltipProps} type="button" aria-label={t("Settings.defaultColor")} aria-pressed={isCurrent(defaultColor)} disabled={disabled} className="bd-color-picker-default" style={faceStyle(defaultColor)} onClick={() => setState(defaultColor)}>
+                        {isCurrent(defaultColor)
+                            ? <CheckIcon size="25px" color={getContrastColor(resolveColor(defaultColor))} />
                             : null
                         }
                     </button>
@@ -134,8 +124,8 @@ export default function ColorPicker(props: ColorpickerProps) {
         {colors?.length > 0 && <div className="bd-color-picker-swatch" role="group" aria-label={t("Settings.presetColors")}>
             {
                 colors.map((int, index) => (
-                    <button key={index} type="button" aria-label={resolveColor(int)} aria-pressed={intValue === resolveColor(int, false)} disabled={disabled} className="bd-color-picker-swatch-item" style={faceStyle(int)} onClick={() => setState(int)}>
-                        {intValue === resolveColor(int, false)
+                    <button key={index} type="button" aria-label={resolveColor(int)} aria-pressed={isCurrent(int)} disabled={disabled} className="bd-color-picker-swatch-item" style={faceStyle(int)} onClick={() => setState(int)}>
+                        {isCurrent(int)
                             ? <CheckIcon size="16px" color={getContrastColor(hexValue)} />
                             : null
                         }

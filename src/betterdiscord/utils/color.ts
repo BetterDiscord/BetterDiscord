@@ -31,6 +31,14 @@ export function readHex(text: string, allowAlpha: boolean): HexString | null {
     return null;
 }
 
+/**
+ * Reads a color setting's value the way the picker shows it, as a lowercase 6- or 8-digit hex. A 3-digit hex is
+ * expanded, and anything that isn't a hex, such as `red`, shows as black.
+ */
+export function toPickerHex(value: string): HexString {
+    return (value.trim().startsWith("#") && readHex(value, true)) || "#000000";
+}
+
 /** Converts a 6-digit hex to HSV. A grey has no hue, so it gets 0. */
 export function hexToHsv(hex: HexString): Hsv {
     const [r, g, b] = [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16) / 255);

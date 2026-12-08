@@ -1,5 +1,5 @@
 import {describe, test, expect} from "bun:test";
-import {hexToHsv, hsvToHex, readHex, splitAlpha, withAlpha} from "@utils/color";
+import {hexToHsv, hsvToHex, readHex, splitAlpha, toPickerHex, withAlpha} from "@utils/color";
 
 describe("alpha", () => {
     test("splits an 8-digit hex and leaves a 6-digit one opaque", () => {
@@ -30,6 +30,23 @@ describe("readHex", () => {
         expect(readHex("#5865f", true)).toBeNull();
         expect(readHex("blue", true)).toBeNull();
         expect(readHex("", true)).toBeNull();
+    });
+});
+
+describe("toPickerHex", () => {
+    test("expands and lowercases a hex", () => {
+        expect(toPickerHex("#fff")).toBe("#ffffff");
+        expect(toPickerHex("#FFFFFF")).toBe("#ffffff");
+    });
+
+    test("keeps an 8-digit hex's alpha", () => {
+        expect(toPickerHex("#5865f280")).toBe("#5865f280");
+    });
+
+    test("shows anything that isn't a hex as black", () => {
+        expect(toPickerHex("red")).toBe("#000000");
+        expect(toPickerHex("")).toBe("#000000");
+        expect(toPickerHex("fed")).toBe("#000000");
     });
 });
 
