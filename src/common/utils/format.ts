@@ -14,7 +14,9 @@ export default function formatString(string: string, values: Record<string, stri
         if (replacement === null) replacement = "null";
         if (Array.isArray(replacement)) replacement = JSON.stringify(replacement);
         if (typeof (replacement) === "object" && replacement !== null) replacement = replacement.toString();
-        string = string.replace(new RegExp(`{{${val}}}`, "g"), replacement?.toString() ?? "null");
+        const text = replacement?.toString() ?? "null";
+        // Escape the key for the regex, and use a replacer function so `$&`, `$1`, `$$` etc. in the value stay literal
+        string = string.replace(new RegExp(`{{${val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}}}`, "g"), () => text);
     }
     return string;
 }
