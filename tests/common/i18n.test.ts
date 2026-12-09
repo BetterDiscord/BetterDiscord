@@ -360,6 +360,10 @@ describe("i18n", function () {
         test("Should handle null replacements", function () {
             expect(t("withReplacements", {name: null as any, count: 5})).toBe("Hello null, you have 5 messages");
         });
+
+        test("Should run formatters on a replacement of 0", function () {
+            expect(t("withReplacements", {name: "John", count: 0}, {count: formatters.currency("USD")})).toBe("Hello John, you have $0.00 messages");
+        });
     });
 
     describe("combined features", function () {
