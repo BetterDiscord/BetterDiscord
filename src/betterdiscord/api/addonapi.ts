@@ -63,7 +63,7 @@ class AddonAPI<T extends Addon> {
     getAll() {return this.#manager.addonList.map(a => this.#manager.resolveAddon(a.id));}
 
     /**
-     * Opens the settings page for an addon that implements `getSettingsPanel`.
+     * Opens the settings page for a plugin that implements `getSettingsPanel`, or for a theme with settings.
      * @param idOrFile Addon name, ID, or filename
      * @returns Whether the settings page was opened
      */
@@ -76,8 +76,7 @@ class AddonAPI<T extends Addon> {
             return false;
         }
 
-        const instance = (addon as {instance?: {getSettingsPanel?: unknown;};}).instance;
-        if (typeof instance?.getSettingsPanel !== "function") {
+        if (!this.#manager.hasSettings(addon)) {
             Toasts.warning(t("Addons.noSettings", {name: addon.name}));
             return false;
         }

@@ -65,6 +65,9 @@ export default abstract class AddonManager<T extends Addon = Addon> extends Stor
     abstract startAddon(idOrAddon: string | T): boolean;
     abstract stopAddon(idOrAddon: string | T): boolean;
 
+    /** Whether an addon has a settings page, which decides its settings button and whether it can open. */
+    abstract hasSettings(addon: T): boolean;
+
     loadState() {
         const saved = JsonStore.get(`${this.prefix}s` as Files);
         if (!saved) return;

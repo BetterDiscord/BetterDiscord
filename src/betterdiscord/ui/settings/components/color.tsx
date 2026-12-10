@@ -1,25 +1,16 @@
-import React from "react";
+import React, {useRef, useState} from "react";
 import DiscordModules from "@modules/discordmodules";
 import {t} from "@common/i18n";
 import {CheckIcon, PipetteIcon} from "lucide-react";
 import type {Color as ColorType, HexString} from "@data/settings";
+import {splitAlpha, toPickerHex} from "@utils/color";
 import {useItemProps, type BaseSettingProps} from "./utils";
+import ColorPopout from "./colorpopout";
+import {useAnchorPopover, usePopoverEscape} from "./dropdown";
 
 const defaultColors = [1752220, 3066993, 3447003, 10181046, 15277667, 15844367, 15105570, 15158332, 9807270, 6323595, 1146986, 2067276, 2123412, 7419530, 11342935, 12745742, 11027200, 10038562, 9936031, 5533306];
 
-// TODO: consider creating a color util
-function resolveColor(color: ColorType, hex: false): number;
-function resolveColor(color: ColorType, hex?: true): HexString;
-function resolveColor(color: ColorType, hex = true): HexString | number {
-    switch (typeof color) {
-        case (hex && "number"): return `#${color.toString(16)}`;
-        case (!hex && "string"): return Number.parseInt((color as HexString).replace("#", ""), 16);
-        case (!hex && "number"): return color;
-        case (hex && "string"): return color;
-
-        default: return color;
-    }
-};
+const resolveColor = (color: ColorType): HexString => typeof color === "number" ? `#${color.toString(16).padStart(6, "0")}` : color;
 
 const getRGB = (color: HexString) => {
     let result = /rgb\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*\)/.exec(color);
@@ -47,51 +38,68 @@ const getContrastColor = (color: HexString | number[]) => {
 interface ColorpickerPropsBase {
     colors?: ColorType[];
     defaultColor?: ColorType;
+
+    /**
+     * Shows an opacity strip and field in the picker, and lets the value be an 8-digit hex such as `#5865f280`. A
+     * fully opaque color stays a 6-digit hex.
+     */
+    alpha?: boolean;
 }
 
 export type ColorpickerProps = ColorpickerPropsBase & BaseSettingProps<ColorType>;
 
+const faceStyle = (color: ColorType) => ({"--bd-picker-face": resolveColor(color)} as React.CSSProperties);
+
 export default function ColorPicker(props: ColorpickerProps) {
-    const {colors = defaultColors, defaultColor} = props;
+    const {colors = defaultColors, defaultColor, alpha = false} = props;
+    // Swatches and defaults can be numbers, so every pick goes out as a hex
+    const {state, setState, disabled} = useItemProps<ColorType>(props, color => resolveColor(color));
 
-    const {state, setState, disabled} = useItemProps<ColorType, ColorType | React.ChangeEvent<HTMLInputElement>>(props, (e) => {
-        if (typeof e === "object") return resolveColor(e.currentTarget.value as ColorType);
-        return resolveColor(e);
-    });
+    const hexValue = toPickerHex(resolveColor(state));
+    const [opaqueValue] = splitAlpha(hexValue);
+    const isCurrent = (color: ColorType) => toPickerHex(resolveColor(color)) === hexValue;
 
-    const intValue: number = resolveColor(state, false);
-    const hexValue: HexString = resolveColor(state, true);
+    const faceRef = useRef<HTMLButtonElement>(null);
+    const popoutRef = useRef<HTMLDivElement>(null);
+    const [isOpen, setIsOpen] = useState(false);
+
+    useAnchorPopover(faceRef, popoutRef);
+    usePopoverEscape(isOpen, faceRef, popoutRef);
 
     return <div className={`bd-color-picker-container${disabled ? " bd-color-picker-disabled" : ""}`}>
         <div className="bd-color-picker-controls">
-            {defaultColor && <DiscordModules.Tooltip text="Default" position="bottom">
+            {defaultColor && <DiscordModules.Tooltip text={t("Settings.defaultColor")} position="bottom">
                 {tooltipProps => (
-                    <div {...tooltipProps} className="bd-color-picker-default" style={{backgroundColor: resolveColor(defaultColor)}} onClick={() => setState(defaultColor)}>
-                        {intValue === resolveColor(defaultColor, false)
-                            ? <CheckIcon size="25px" color={getContrastColor(resolveColor(defaultColor, true))} />
+                    <button {...tooltipProps} type="button" aria-label={t("Settings.defaultColor")} aria-pressed={isCurrent(defaultColor)} disabled={disabled} className="bd-color-picker-default" style={faceStyle(defaultColor)} onClick={() => setState(defaultColor)}>
+                        {isCurrent(defaultColor)
+                            ? <CheckIcon size="25px" color={getContrastColor(resolveColor(defaultColor))} />
                             : null
                         }
-                    </div>
+                    </button>
                 )}
             </DiscordModules.Tooltip>}
-            <DiscordModules.Tooltip text={t("Settings.customColor")} position="bottom">
-                {tooltipProps => (
-                    <div className="bd-color-picker-custom">
-                        <PipetteIcon size="14px" color={getContrastColor(hexValue)} />
-                        <input {...tooltipProps} style={{backgroundColor: hexValue}} type="color" className="bd-color-picker" value={hexValue} onChange={setState} disabled={disabled} />
-                    </div>
-                )}
-            </DiscordModules.Tooltip>
+            <div className="bd-color-picker-custom">
+                <DiscordModules.Tooltip text={t("Settings.customColor")} position="bottom">
+                    {tooltipProps => (
+                        <button {...tooltipProps} ref={faceRef} type="button" className="bd-color-picker" aria-label={t("Settings.customColor")} aria-haspopup="dialog" aria-expanded={isOpen} disabled={disabled} style={faceStyle(hexValue)}>
+                            <PipetteIcon size="14px" color={getContrastColor(opaqueValue)} />
+                        </button>
+                    )}
+                </DiscordModules.Tooltip>
+                <div ref={popoutRef} popover="auto" role="dialog" aria-label={t("Settings.customColor")} className="bd-color-popout" onToggle={e => setIsOpen(e.newState === "open")}>
+                    {isOpen && <ColorPopout value={hexValue} alpha={alpha} onChange={setState} />}
+                </div>
+            </div>
         </div>
-        {colors?.length > 0 && <div className="bd-color-picker-swatch">
+        {colors?.length > 0 && <div className="bd-color-picker-swatch" role="group" aria-label={t("Settings.presetColors")}>
             {
                 colors.map((int, index) => (
-                    <div key={index} className="bd-color-picker-swatch-item" style={{backgroundColor: resolveColor(int)}} onClick={() => setState(int)}>
-                        {intValue === int
+                    <button key={index} type="button" aria-label={resolveColor(int)} aria-pressed={isCurrent(int)} disabled={disabled} className="bd-color-picker-swatch-item" style={faceStyle(int)} onClick={() => setState(int)}>
+                        {isCurrent(int)
                             ? <CheckIcon size="16px" color={getContrastColor(hexValue)} />
                             : null
                         }
-                    </div>
+                    </button>
                 ))
             }
         </div>}
