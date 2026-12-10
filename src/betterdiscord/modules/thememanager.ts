@@ -10,6 +10,7 @@ import {parseThemeSettings, type RootValue} from "./themes/settings";
 import {findRootDefaults, readRegisteredProperties, removeDroppedSettings} from "./themes/browsercheck";
 import {probeValues} from "./themes/probe";
 import ThemeValues from "./themes/store";
+import {themeHasSettings} from "./themes/panel";
 import type {ThemeSetting, ThemeSettingWarning} from "./themes/types";
 
 
@@ -55,6 +56,10 @@ class ThemeManager extends AddonManager<Theme> {
         this.logSettingWarnings(theme, warnings);
         this.uncheckedThemes.set(theme, rootValues);
         return true;
+    }
+
+    hasSettings(theme: Theme) {
+        return themeHasSettings(theme);
     }
 
     startAddon(idOrAddon: string | Theme) {
