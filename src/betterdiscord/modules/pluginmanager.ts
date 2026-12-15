@@ -197,6 +197,12 @@ class PluginManager extends AddonManager<Plugin> {
         }
     }
 
+    /** A plugin that hasn't started yet has no instance, so its source text stands in for it. */
+    hasSettings(plugin: Plugin) {
+        if (plugin.instance) return typeof plugin.instance.getSettingsPanel === "function";
+        return Boolean(plugin.fileContent?.includes("getSettingsPanel"));
+    }
+
     startAddon(idOrAddon: string | Plugin) {
         const plugin = this.resolveAddon(idOrAddon);
         if (!plugin) return false;
