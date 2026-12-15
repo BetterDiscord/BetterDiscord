@@ -380,6 +380,23 @@
             }
         }
     },
+    "ThemeSettings": {
+        "reset": "",
+        "resetSetting": "",
+        "resetAll": "",
+        "resetAllTitle": "",
+        "resetAllMessage": "",
+        "invalid": "",
+        "notEnabled": "",
+        "custom": "",
+        "unit": "",
+        "localImage": "",
+        "removeImage": "",
+        "imageNotImage": "",
+        "imageTooLarge": "",
+        "imageUnreadable": "",
+        "imageMissing": ""
+    },
     "CustomCSS": {
         "confirmationText": "Du har osparade ändringar av egna CSS:en. Alla ändringar kommer försvinna om du stänger det här fönstret",
         "update": "Uppdatera",
@@ -463,9 +480,18 @@
         "updateButton": "Uppdatera!"
     },
     "Settings": {
+        "browse": "",
         "customColor": "",
+        "defaultColor": "",
+        "eyedropper": "",
+        "hex": "",
+        "hue": "",
+        "opacity": "",
+        "presetColors": "",
         "resetSettings": "",
-        "resetSettingsWarning": ""
+        "resetSettingsWarning": "",
+        "saturationBrightness": "",
+        "saturationBrightnessValue": ""
     },
     "Socials": {
         "twitter": "",

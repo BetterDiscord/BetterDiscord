@@ -373,6 +373,23 @@
             }
         }
     },
+    "ThemeSettings": {
+        "reset": "",
+        "resetSetting": "",
+        "resetAll": "",
+        "resetAllTitle": "",
+        "resetAllMessage": "",
+        "invalid": "",
+        "notEnabled": "",
+        "custom": "",
+        "unit": "",
+        "localImage": "",
+        "removeImage": "",
+        "imageNotImage": "",
+        "imageTooLarge": "",
+        "imageUnreadable": "",
+        "imageMissing": ""
+    },
     "CustomCSS": {
         "confirmationText": "Anda memiliki perubahan yang belum disimpan pada Custom CSS anda. Menutup jendela ini akan menghapus semua perubahan tersebut.",
         "update": "Perbarui",
@@ -454,9 +471,18 @@
         "updateButton": "Perbarui!"
     },
     "Settings": {
+        "browse": "",
         "customColor": "Warna Khusus",
+        "defaultColor": "",
+        "eyedropper": "",
+        "hex": "",
+        "hue": "",
+        "opacity": "",
+        "presetColors": "",
         "resetSettings": "Atur Ulang Setelan",
-        "resetSettingsWarning": "Mengatur ulang setelan anda akan mengembalikan semua setelan ke keadaan semula, dan hal ini tidak dapat dibatalkan."
+        "resetSettingsWarning": "Mengatur ulang setelan anda akan mengembalikan semua setelan ke keadaan semula, dan hal ini tidak dapat dibatalkan.",
+        "saturationBrightness": "",
+        "saturationBrightnessValue": ""
     },
     "Socials": {
         "twitter": "Ikuti Kami!",
