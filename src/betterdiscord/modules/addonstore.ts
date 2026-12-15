@@ -581,7 +581,8 @@ const addonStore = new class AddonStore extends Store {
         }
         else {
             offLineListener();
-            return;
+            resolve();
+            return this.#promise;
         }
 
         let res: Response | undefined;
@@ -664,6 +665,7 @@ const addonStore = new class AddonStore extends Store {
 
                         window.removeEventListener("online", this._onLineListener);
                         window.addEventListener("online", this._onLineListener);
+                        resolve();
                         return;
                     }
                 }
