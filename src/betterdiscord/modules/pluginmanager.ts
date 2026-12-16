@@ -8,7 +8,7 @@ import {type Addon} from "@typed/addon";
 import {t} from "@common/i18n";
 import Events from "./emitter";
 import {detectModuleType, inlineSourceMap, replaceSectionsWithMap, type ModuleType} from "./scan";
-import {createModuleRuntime} from "../api/esm";
+import {createModuleRuntime, type PluginSelfInstance} from "../api/esm";
 import {createElement} from "react";
 
 type PluginLoadPoint = "connection" | "idle";
@@ -66,15 +66,15 @@ interface EsmModuleExports {
     /**
      * Runs when your plugin is enabled
      */
-    start(): void;
+    start?(): void;
     /**
      * Runs when your plugin is disabled
      */
     stop?(): void;
     /**
-     *
+     * A React component shown as the plugin's settings panel
      */
-    SettingsComponent?: React.ComponentType;
+    Settings?: React.ComponentType;
 
     /**
      * If present this will be used instead of base exports
@@ -94,18 +94,12 @@ export interface PluginModule {
     filename: string;
 }
 
-interface PluginMeta {
-    readonly url: string;
-    readonly manifest: Addon;
-    get enabled(): boolean;
-}
-
 interface EsmRuntimeConnection {
     require<T>(key: string): T;
     import<T>(key: string, dynamic: () => Promise<T>): Promise<T>;
     runtime: ReturnType<typeof createModuleRuntime>;
     exports: EsmModuleExports;
-    meta: PluginMeta;
+    meta: PluginSelfInstance;
 }
 
 const normalizeExports = `
@@ -244,9 +238,11 @@ class PluginManager extends AddonManager<Plugin> {
     private convertModuleToCJS(plugin: Plugin, exports: EsmModuleExports, runtime: ReturnType<typeof createModuleRuntime>): PluginInstance | null {
         if (exports.default) exports = exports.default;
 
-        if (typeof exports.start !== "function") {
+        const hasStart = runtime.actions.start.size || typeof exports.start === "function";
+
+        if (!hasStart) {
             this.showAddonError(plugin, "Missing start function.", {
-                message: "Plugins must have both a start function.",
+                message: "Plugins must have a start function.",
                 stack: ""
             });
 
@@ -255,18 +251,24 @@ class PluginManager extends AddonManager<Plugin> {
 
         return {
             start() {
-                exports.start();
+                runtime.start();
+                if (typeof exports.start === "function") exports.start();
             },
             stop() {
-                runtime.undo();
-                if (typeof exports.stop === "function") exports.stop();
+                try {
+                    if (typeof exports.stop === "function") exports.stop();
+                }
+                finally {
+                    // Always clean up, even if the plugin's own stop throws
+                    runtime.stop();
+                }
             },
-            getSettingsPanel: exports.SettingsComponent ? () => createElement(exports.SettingsComponent as never) : undefined
+            getSettingsPanel: exports.Settings ? () => createElement(exports.Settings as never) : undefined
         };
     }
 
     module(plugin: Plugin) {
-        const runtime = createModuleRuntime(plugin.id);
+        const runtime = createModuleRuntime(plugin);
 
         const connectionKey = "__betterdiscord_esm_connect";
         const dynamic = `${connectionKey}.import`;
@@ -326,8 +328,6 @@ class PluginManager extends AddonManager<Plugin> {
             lineOffset: 2
         });
 
-        const isEnabled = this.isEnabled.bind(this, plugin.id);
-
         const connection: EsmRuntimeConnection = {
             require(path) {
                 const module = runtime.modules.get(path);
@@ -339,13 +339,7 @@ class PluginManager extends AddonManager<Plugin> {
                 if (module) return Promise.resolve(module as never);
                 return originalImport();
             },
-            meta: Object.freeze(Object.seal({
-                get enabled() {
-                    return isEnabled();
-                },
-                manifest: Object.assign({}, plugin),
-                url: source
-            })),
+            meta: runtime.modules.get("@betterdiscord/self") as PluginSelfInstance,
             exports: {} as EsmModuleExports,
             runtime
         };
@@ -381,9 +375,11 @@ class PluginManager extends AddonManager<Plugin> {
     }
 
     initAddon(plugin: Plugin) {
-        plugin.type ||= detectModuleType(plugin.fileContent!);
+        if (plugin.type !== "module" && plugin.type !== "commonjs") {
+            plugin.type = detectModuleType(plugin.fileContent!);
+        }
 
-        return plugin.type === "esm" ? this.module(plugin) : this.commonjs(plugin);
+        return plugin.type === "module" ? this.module(plugin) : this.commonjs(plugin);
     }
 
     /** A plugin that hasn't started yet has no instance, so its source text stands in for it. */

@@ -119,7 +119,7 @@ export type MenuControlItemProps = {
 };
 
 // https://github.com/doggybootsy/vx/blob/main/packages/mod/src/betterdiscord/context-menu.tsx
-interface MenuItemSeparator {
+export interface MenuItemSeparator {
     type: "separator";
 }
 
@@ -139,7 +139,7 @@ type MenuItemDefault = DistributiveOmit<BaseMenuItemProps, "children"> & {
     action?(event: React.MouseEvent): void,
 };
 
-interface MenuItemRadio extends Omit<MenuRadioItemProps, "action"> {
+export interface MenuItemRadio extends Omit<MenuRadioItemProps, "action"> {
     type: "radio",
     danger?: boolean,
     action?(event: React.MouseEvent): void,
@@ -147,7 +147,7 @@ interface MenuItemRadio extends Omit<MenuRadioItemProps, "action"> {
     active?: boolean;
 }
 
-interface MenuItemCheckbox extends Omit<MenuCheckboxItemProps, "action"> {
+export interface MenuItemCheckbox extends Omit<MenuCheckboxItemProps, "action"> {
     type: "toggle",
     danger?: boolean,
     action?(event: React.MouseEvent): void,
@@ -155,12 +155,12 @@ interface MenuItemCheckbox extends Omit<MenuCheckboxItemProps, "action"> {
     active?: boolean;
 }
 
-interface MenuItemControl extends Omit<MenuControlItemProps, "label"> {
+export interface MenuItemControl extends Omit<MenuControlItemProps, "label"> {
     type: "control";
     label?: string | ReactNode;
 }
 
-interface MenuItemGroup {
+export interface MenuItemGroup {
     type: "group",
     label?: LabelOrRenderable,
     items: MenuItem[];
@@ -285,7 +285,7 @@ const ContextMenuActions = (() => {
     return out;
 })();
 
-interface MenuRenderProps {
+export interface MenuRenderProps {
     config: MenuConfig & {context: "APP";},
     context: "APP",
     onHeightUpdate: () => void,
@@ -294,7 +294,7 @@ interface MenuRenderProps {
     theme: string;
 }
 
-interface MenuConfig {
+export interface MenuConfig {
     /** Default position for the menu */
     position?: "right" | "left",
     /** Default alignment for the menu */

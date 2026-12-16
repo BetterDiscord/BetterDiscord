@@ -1,6 +1,6 @@
 import DOMManager from "@modules/dommanager";
 
-interface AnimateOptions {
+export interface AnimateOptions {
     /** Optional function that calculating progress based on current time fraction. Linear by default. */
     timing?: (timeFraction: number) => number;
 }

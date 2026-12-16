@@ -720,16 +720,16 @@ function scanTokens(code: string, tokens: Token[]): ModuleScan {
     return {imports, exports, importMeta};
 }
 
-export type ModuleType = "esm" | "commonjs";
+export type ModuleType = "module" | "commonjs";
 
 /**
- * `"esm"` if the code has ESM-only syntax (a static `import`, `export`, or `import.meta`),
+ * `"module"` if the code has ESM-only syntax (a static `import`, `export`, or `import.meta`),
  * otherwise `"commonjs"`, the same default as Node's syntax detection. Dynamic `import()` works in
  * both, so it doesn't count. Top-level `await` isn't detected.
  */
 export function detectModuleType(code: string): ModuleType {
     const {imports, exports, importMeta} = scanModule(code);
-    return exports.length > 0 || importMeta.length > 0 || imports.some((info) => !info.dynamic) ? "esm" : "commonjs";
+    return exports.length > 0 || importMeta.length > 0 || imports.some((info) => !info.dynamic) ? "module" : "commonjs";
 }
 
 /** Scan JavaScript source for static `import` declarations and dynamic `import()` calls. */

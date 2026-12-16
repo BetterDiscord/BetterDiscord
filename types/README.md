@@ -47,3 +47,14 @@ based on the shape of the API surface, not the BetterDiscord release version.
 ## License
 
 [Apache-2.0](./LICENSE)
+
+## ESM plugins
+
+The package also declares every module an ESM plugin can import (`@betterdiscord/patcher`, `@betterdiscord/webpack`, `@betterdiscord/components`, ...), so imports are typed without any extra setup:
+
+```ts
+import {after} from "@betterdiscord/patcher";
+import {getByKeys} from "@betterdiscord/webpack";
+```
+
+These declarations are generated from `src/betterdiscord/api/esm.ts`.

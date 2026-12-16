@@ -80,7 +80,7 @@ const resources = await (async function () {
     return path.join(basedir, `app-${next}`, "resources");
 })();
 
-doSanityChecks(bdPath);
+doSanityChecks(bdPath, false);
 buildPackage(bdPath);
 console.log("");
 

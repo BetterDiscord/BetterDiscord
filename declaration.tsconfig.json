@@ -8,6 +8,7 @@
     },
     "include": [
         "./src/betterdiscord/api/index.ts",
+        "./src/betterdiscord/api/esm.ts",
         "./src/betterdiscord/types/declaration/*.ts"
     ]
 }

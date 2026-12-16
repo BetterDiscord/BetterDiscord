@@ -5,6 +5,8 @@
     "types": "index.d.ts",
     "files": [
         "index.d.ts",
+        "esm-types.d.ts",
+        "modules.d.ts",
         "README.md",
         "LICENSE"
     ],
