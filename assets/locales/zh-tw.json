@@ -373,6 +373,23 @@
             }
         }
     },
+    "ThemeSettings": {
+        "reset": "",
+        "resetSetting": "",
+        "resetAll": "",
+        "resetAllTitle": "",
+        "resetAllMessage": "",
+        "invalid": "",
+        "notEnabled": "",
+        "custom": "",
+        "unit": "",
+        "localImage": "",
+        "removeImage": "",
+        "imageNotImage": "",
+        "imageTooLarge": "",
+        "imageUnreadable": "",
+        "imageMissing": ""
+    },
     "CustomCSS": {
         "confirmationText": "您還有未儲存的更改，關閉此視窗將失去所有對客製化 CSS 所做的更改。",
         "update": "更新",
@@ -454,9 +471,18 @@
         "updateButton": "更新！"
     },
     "Settings": {
+        "browse": "",
         "customColor": "自訂顏色",
+        "defaultColor": "",
+        "eyedropper": "",
+        "hex": "",
+        "hue": "",
+        "opacity": "",
+        "presetColors": "",
         "resetSettings": "重設設定",
-        "resetSettingsWarning": "即將讓您的所有設定回到原始狀態，此操作無法復原。"
+        "resetSettingsWarning": "即將讓您的所有設定回到原始狀態，此操作無法復原。",
+        "saturationBrightness": "",
+        "saturationBrightnessValue": ""
     },
     "Socials": {
         "twitter": "跟隨我們！",

@@ -380,6 +380,23 @@
             }
         }
     },
+    "ThemeSettings": {
+        "reset": "",
+        "resetSetting": "",
+        "resetAll": "",
+        "resetAllTitle": "",
+        "resetAllMessage": "",
+        "invalid": "",
+        "notEnabled": "",
+        "custom": "",
+        "unit": "",
+        "localImage": "",
+        "removeImage": "",
+        "imageNotImage": "",
+        "imageTooLarge": "",
+        "imageUnreadable": "",
+        "imageMissing": ""
+    },
     "CustomCSS": {
         "confirmationText": "Az Egyéni CSS módosításait nem kerültek mentésre. Ha bezárja ezt az ablakot, ezek a módosítások elvesznek.",
         "update": "Frissítés",
@@ -463,9 +480,18 @@
         "updateButton": "Frissítés!"
     },
     "Settings": {
+        "browse": "",
         "customColor": "",
+        "defaultColor": "",
+        "eyedropper": "",
+        "hex": "",
+        "hue": "",
+        "opacity": "",
+        "presetColors": "",
         "resetSettings": "",
-        "resetSettingsWarning": ""
+        "resetSettingsWarning": "",
+        "saturationBrightness": "",
+        "saturationBrightnessValue": ""
     },
     "Socials": {
         "twitter": "",

@@ -394,6 +394,23 @@
             }
         }
     },
+    "ThemeSettings": {
+        "reset": "",
+        "resetSetting": "",
+        "resetAll": "",
+        "resetAllTitle": "",
+        "resetAllMessage": "",
+        "invalid": "",
+        "notEnabled": "",
+        "custom": "",
+        "unit": "",
+        "localImage": "",
+        "removeImage": "",
+        "imageNotImage": "",
+        "imageTooLarge": "",
+        "imageUnreadable": "",
+        "imageMissing": ""
+    },
     "CustomCSS": {
         "confirmationText": "У вас есть не сохраненные изменения в быстром CSS.  При закрытии этого окна все изменения будут потеряны.",
         "update": "Обновить",
@@ -481,9 +498,18 @@
         "updateButton": "Обновить!"
     },
     "Settings": {
+        "browse": "",
         "customColor": "Свой цвет",
+        "defaultColor": "",
+        "eyedropper": "",
+        "hex": "",
+        "hue": "",
+        "opacity": "",
+        "presetColors": "",
         "resetSettings": "Сбросить настройки",
-        "resetSettingsWarning": "Сброс настроек вернёт всё к исходным значениям. Отменить это нельзя."
+        "resetSettingsWarning": "Сброс настроек вернёт всё к исходным значениям. Отменить это нельзя.",
+        "saturationBrightness": "",
+        "saturationBrightnessValue": ""
     },
     "Socials": {
         "twitter": "Подпишитесь на нас!",

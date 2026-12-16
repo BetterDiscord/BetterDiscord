@@ -394,6 +394,23 @@
             }
         }
     },
+    "ThemeSettings": {
+        "reset": "",
+        "resetSetting": "",
+        "resetAll": "",
+        "resetAllTitle": "",
+        "resetAllMessage": "",
+        "invalid": "",
+        "notEnabled": "",
+        "custom": "",
+        "unit": "",
+        "localImage": "",
+        "removeImage": "",
+        "imageNotImage": "",
+        "imageTooLarge": "",
+        "imageUnreadable": "",
+        "imageMissing": ""
+    },
     "CustomCSS": {
         "confirmationText": "У тебе є незбережені зміни у кастомному CSS. Закриття цього вікна призведе до їх втрати.",
         "update": "Оновити",
@@ -481,9 +498,18 @@
         "updateButton": "Оновити!"
     },
     "Settings": {
+        "browse": "",
         "customColor": "Власний колір",
+        "defaultColor": "",
+        "eyedropper": "",
+        "hex": "",
+        "hue": "",
+        "opacity": "",
+        "presetColors": "",
         "resetSettings": "Скинути налаштування",
-        "resetSettingsWarning": "Скидання налаштувань повертає їх усі до початкового стану; цю дію неможливо скасувати."
+        "resetSettingsWarning": "Скидання налаштувань повертає їх усі до початкового стану; цю дію неможливо скасувати.",
+        "saturationBrightness": "",
+        "saturationBrightnessValue": ""
     },
     "Socials": {
         "twitter": "Слідуйте за нами!",
