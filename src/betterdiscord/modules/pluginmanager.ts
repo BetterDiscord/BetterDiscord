@@ -270,7 +270,7 @@ class PluginManager extends AddonManager<Plugin> {
     module(plugin: Plugin) {
         const runtime = createModuleRuntime(plugin);
 
-        const connectionKey = "__betterdiscord_esm_connect";
+        const connectionKey = `__betterdiscord_esm_connect_${crypto.randomUUID().replaceAll("-", "_")}`;
         const dynamic = `${connectionKey}.import`;
         const require = `${connectionKey}.require`;
         const exports = `${connectionKey}.exports`;
