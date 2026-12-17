@@ -23,6 +23,17 @@ import {BoundData} from "./data";
 import {BoundPatcher} from "./patcher";
 import {BoundHooks} from "./hooks";
 
+import EventEmitter from "@common/events";
+import Remote from "@polyfill/remote";
+import fs from "@polyfill/fs";
+import vm from "@polyfill/vm";
+import Module from "@polyfill/module";
+import Buffer from "@polyfill/buffer";
+import crypto from "@polyfill/crypto";
+import https from "@polyfill/https";
+import request from "@polyfill/request";
+import {originalFs} from "@polyfill/index";
+
 import ErrorBoundary from "@ui/errorboundary";
 import Spinner from "@ui/spinner";
 import Button from "@ui/base/button";
@@ -218,6 +229,34 @@ unboundModules.set("react-dom/client", ReactDOM);
 unboundModules.set("@betterdiscord/webpack/stores", Stores);
 unboundModules.set("@betterdiscord/webpack/modules", webpackModules);
 
+// Node polyfills, the same objects `require` returns. Not frozen, `require` hands out the same objects
+const nodeEntries = [
+    ["fs", fs],
+    ["path", Remote.path],
+    ["events", EventEmitter],
+    ["process", window.process],
+    ["vm", vm],
+    ["module", Module],
+    // Typed as Node's Buffer, the declaration bundler can't follow the polyfill's import of the `buffer` package. They share an API
+    ["buffer", {Buffer: Buffer as unknown as typeof globalThis.Buffer}],
+    ["crypto", crypto],
+    ["https", https]
+] as const;
+
+// Not part of Node, so they have no `node:` prefix
+const electronEntries = [
+    ["original-fs", originalFs],
+    ["electron", Remote.electron],
+    ["request", request]
+] as const;
+
+for (const [name, value] of nodeEntries) {
+    unboundModules.set(name, value);
+    unboundModules.set(`node:${name}`, value);
+}
+
+for (const [name, value] of electronEntries) unboundModules.set(name, value);
+
 // --- Per plugin modules ---
 
 function createSelf(plugin: Plugin, runtime: ReturnType<typeof generateRuntime>) {
@@ -403,8 +442,8 @@ function generateRuntime(pluginId: string) {
 
                 if (typeof ret === "function") {
                     const undo = () => {
-                        ret();
                         this.actions.stop.delete(undo);
+                        ret();
                     };
 
                     this.actions.stop.add(undo);
@@ -417,7 +456,18 @@ function generateRuntime(pluginId: string) {
     };
 }
 
-type EntriesToRecord<T extends ReadonlyArray<readonly [string, unknown]>> = {[E in T[number] as E[0]]: E[1]};
+type EntriesToRecord<T extends ReadonlyArray<readonly [string, unknown]>> = {[E in T[number]as E[0]]: E[1]};
+
+type NodeModules = EntriesToRecord<typeof nodeEntries>;
+
+/**
+ * The polyfilled Node and Electron modules.
+ * Their declarations go in a separate opt in file of `@betterdiscord/types`, they would clash with `@types/node` and `electron`
+ */
+export type PolyfillModules =
+    NodeModules &
+    {[K in keyof NodeModules as `node:${K}`]: NodeModules[K]} &
+    EntriesToRecord<typeof electronEntries>;
 
 /**
  * Every module a plugin can import and its type.
@@ -429,14 +479,11 @@ export type ESMModules =
         "@betterdiscord/self": PluginSelfInstance;
         "@betterdiscord/webpack/stores": typeof Stores;
         "@betterdiscord/webpack/modules": typeof webpackModules;
-    };
-
-const cache = new Map<string, ReturnType<typeof generateRuntime>>();
+    } &
+    PolyfillModules;
 
 export function createModuleRuntime(plugin: Plugin) {
-    const runtime = cache.getOrInsertComputed(plugin.id, generateRuntime);
-
-    // The manifest can change between reloads, so this is replaced every time the plugin is evaluated
+    const runtime = generateRuntime(plugin.id);
     runtime.modules.set("@betterdiscord/self", createSelf(plugin, runtime));
 
     return runtime;

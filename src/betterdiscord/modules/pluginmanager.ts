@@ -178,10 +178,9 @@ class PluginManager extends AddonManager<Plugin> {
             return false;
         }
 
-        // Confirm the plugin has a name
-        if (!plugin.exports || !plugin.name) {
-            this.showAddonError(plugin, "Plugin had no exports or @name property", {
-                message: "Plugin had no exports or no @name property. @name property is required for all addons.",
+        if (!plugin.exports) {
+            this.showAddonError(plugin, "Plugin had no exports", {
+                message: "Plugin had no exports.",
                 stack: ""
             });
             return false;
@@ -215,15 +214,6 @@ class PluginManager extends AddonManager<Plugin> {
 
             plugin.instance = instance;
 
-            // Confirm required fields are present
-            if (!plugin.name || !plugin.author || !plugin.description || !plugin.version) {
-                this.showAddonError(plugin, "Plugin is missing name, author, description, or version", {
-                    message: "Plugin must provide name, author, description, and version.",
-                    stack: ""
-                });
-                return false;
-            }
-
             return true;
         }
         catch (err) {
@@ -251,8 +241,14 @@ class PluginManager extends AddonManager<Plugin> {
 
         return {
             start() {
-                runtime.start();
-                if (typeof exports.start === "function") exports.start();
+                try {
+                    runtime.start();
+                    if (typeof exports.start === "function") exports.start();
+                }
+                catch (err) {
+                    runtime.stop();
+                    throw err;
+                }
             },
             stop() {
                 try {
@@ -282,7 +278,9 @@ class PluginManager extends AddonManager<Plugin> {
             imports(imp, text) {
                 if (imp.dynamic) {
                     if (imp.expression) {
-                        return `${dynamic}(${imp.expression},()=>${text})`;
+                        // Keep the transformed arguments, including nested imports and import.meta.
+                        const args = text.slice("import".length);
+                        return `((path, options) => ${dynamic}(path, () => import(path, options)))${args}`;
                     }
 
                     if (runtime.modules.has(imp.source!)) {
@@ -314,8 +312,8 @@ class PluginManager extends AddonManager<Plugin> {
                     if (s.kind === "all") lines.push(`Object.assign(${exports}, ${mod});`); // export * from "foo"
                     else if (s.kind === "namespace") lines.push(set(s.exported, mod)); // export * as ns from "foo"
                     else if (mod) lines.push(set(s.exported, mod + prop(s.local ?? "default"))); // export { a as b } from "foo"
-                    else if (s.local === null) return set("default", declaration ?? "undefined"); // export default <anonymous / expression>
-                    else lines.push(set(s.exported, s.local)); // export { a }, export function a() {}
+                    else if (s.local === null || info.declaration === "expression") return set("default", declaration ?? "undefined"); // export default <anonymous / expression>
+                    else lines.push(`Object.defineProperty(${exports}, ${JSON.stringify(s.exported)}, {enumerable: true, get: () => ${s.local}});`);
                 }
 
                 if (declaration === null || info.declaration === "expression") return lines.join("\n");
@@ -350,18 +348,20 @@ class PluginManager extends AddonManager<Plugin> {
 
             // Wrap the plugin in a function and run it
             const wrappedPlugin = new Function(connectionKey, "require", updatedCode); // eslint-disable-line no-new-func
-            wrappedPlugin(connection, function () {throw new Error("Require is not supported");});
+            wrappedPlugin(connection, function () {throw new Error("require is not supported");});
+
+            const instance = this.convertModuleToCJS(plugin, connection.exports, runtime);
+            if (!instance) {
+                runtime.stop();
+                return false;
+            }
 
             plugin.exports = connection.exports;
-            delete plugin.fileContent;
-
-            const instance = this.convertModuleToCJS(plugin, connection.exports as EsmModuleExports, runtime);
-
-            if (!instance) return false;
-
             plugin.instance = instance;
+            delete plugin.fileContent;
         }
         catch (err) {
+            runtime.stop();
             this.showAddonError(plugin, t("Addons.compileError"), {
                 message: (err as Error).message,
                 stack: (err as Error).stack
@@ -375,6 +375,14 @@ class PluginManager extends AddonManager<Plugin> {
     }
 
     initAddon(plugin: Plugin) {
+        if (!plugin.name || !plugin.author || !plugin.description || !plugin.version) {
+            this.showAddonError(plugin, "Plugin is missing name, author, description, or version", {
+                message: "Plugin must provide name, author, description, and version.",
+                stack: ""
+            });
+            return false;
+        }
+
         if (plugin.type !== "module" && plugin.type !== "commonjs") {
             plugin.type = detectModuleType(plugin.fileContent!);
         }

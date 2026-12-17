@@ -16,7 +16,7 @@ const deprecated = new Map([
 ]);
 
 
-const originalFs = Object.assign({}, fs);
+export const originalFs = Object.assign({}, fs);
 originalFs.writeFileSync = (path, data, options) => fs.writeFileSync(path, data, Object.assign({}, options, {originalFs: true}));
 originalFs.writeFile = (path, data, options) => fs.writeFile(path, data, Object.assign({}, options, {originalFs: true}));
 

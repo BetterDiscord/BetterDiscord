@@ -81,7 +81,10 @@ async function buildTypes() {
     await esmBundle.write({file: `${outDir}/esm-types.d.ts`, format: "es"});
     await esmBundle.close();
 
-    await writeFile(`${outDir}/modules.d.ts`, generateModuleDeclarations("./src/betterdiscord/api/esm.ts", "./esm-types"), "utf-8");
+    const {modules, polyfills} = generateModuleDeclarations("./src/betterdiscord/api/esm.ts", "./esm-types");
+    await writeFile(`${outDir}/modules.d.ts`, modules, "utf-8");
+    // Opt in, with `/// <reference types="@betterdiscord/types/polyfills" />`. Clashes with @types/node and electron
+    await writeFile(`${outDir}/polyfills.d.ts`, polyfills, "utf-8");
 
     console.log("Assembling package...");
     await copyFile(`${packageDir}/package.json`, `${outDir}/package.json`);

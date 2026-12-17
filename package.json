@@ -14,7 +14,7 @@
         "lint": "bun run --bun eslint",
         "lint-css": "stylelint src/betterdiscord/styles/*.css && stylelint src/betterdiscord/styles/**/*.css",
         "test": "bun test tests/",
-        "dist": "bun run build:production && bun scripts/pack.js",
+        "dist": "bun run build:production && bun run generate-types && bun scripts/pack.ts",
         "api": "bun run --bun jsdoc -X -r renderer/src/modules/api/ > dist/jsdoc-ast.json",
         "circulars": "bun run --bun dpdm -T --no-warning --no-tree src/betterdiscord/index.js",
         "typecheck": "tsc",

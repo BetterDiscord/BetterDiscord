@@ -3,7 +3,7 @@ import fs from "fs";
 import crypto from "crypto";
 import asar from "@electron/asar";
 
-import doSanityChecks from "./helpers/validate";
+import doSanityChecks, {editorDeclarations} from "./helpers/validate";
 import buildPackage from "./helpers/package";
 
 const dist = path.resolve(__dirname, "..", "dist");
@@ -19,9 +19,7 @@ const files = [
     "dist/editor/preload.js",
     "dist/editor/script.js",
     "dist/editor/index.html",
-    // "dist/types/esm-types.d.ts",
-    // "dist/types/index.d.ts",
-    // "dist/types/modules.d.ts",
+    ...editorDeclarations.map(file => `dist/types/${file}`)
 ];
 
 const makeHash = () => {
