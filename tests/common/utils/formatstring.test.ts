@@ -77,4 +77,13 @@ describe("FormatString Utility", () => {
         const filledOut = formatString(template, {success: "success", otherthing: "foo"});
         expect(filledOut).toEqual("This is a success");
     });
+
+    test("should keep replacement patterns in values literal", () => {
+        expect(formatString("Cost: {{price}}", {price: "$&5"})).toBe("Cost: $&5");
+        expect(formatString("Cost: {{price}}", {price: "US$$"})).toBe("Cost: US$$");
+    });
+
+    test("should treat regex characters in placeholder names literally", () => {
+        expect(formatString("{{a+}} {{a}}", {"a+": "plus", "a": "plain"})).toBe("plus plain");
+    });
 });

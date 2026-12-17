@@ -138,13 +138,15 @@ const i18n = {
         if (replacements) {
             const formatted: Replacements = {...replacements};
             for (const fkey in formatters) {
-                if (!formatted[fkey] || typeof formatters[fkey] !== "function") continue;
+                const original = formatted[fkey];
+                // Only skip missing values; `0` is a real value that formatters must still see
+                if (original === undefined || original === null || original === "" || typeof formatters[fkey] !== "function") continue;
                 try {
-                    formatted[fkey] = formatters[fkey](formatted[fkey].toString());
+                    formatted[fkey] = formatters[fkey](original.toString());
                 }
                 catch (error) {
                     Logger.stacktrace("i18n", `Error formatting ${fkey} in ${key}:`, error as Error);
-                    formatted[fkey] = formatted[fkey].toString(); // Fallback to string if formatter fails
+                    formatted[fkey] = original.toString(); // Fallback to string if formatter fails
                 }
             }
             target = formatString(target, formatted);
