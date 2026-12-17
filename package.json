@@ -16,7 +16,7 @@
         "test": "bun test tests/",
         "dist": "bun run build:production && bun scripts/pack.js",
         "api": "bun run --bun jsdoc -X -r renderer/src/modules/api/ > dist/jsdoc-ast.json",
-        "circulars": "bun run --bun dpdm -T --no-warning --no-tree src/betterdiscord/index.js",
+        "circulars": "bun run --bun dpdm -T --no-warning --no-tree src/betterdiscord/index.ts",
         "typecheck": "tsc",
         "generate-types": "bun scripts/types",
         "publish-types": "bun run generate-types && npm publish ./dist/types"
