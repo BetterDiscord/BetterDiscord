@@ -67,24 +67,48 @@ async function buildTypes() {
     await writeFile(`${outDir}/index.d.ts`, content, "utf-8");
 
     console.log("Generating ESM module declarations...");
-    const esmBundle = await rollup({
-        input: `${declarationsDir}/src/betterdiscord/api/esm.d.ts`,
-        plugins: [dts({
-            compilerOptions: {
-                baseUrl: declarationsDir,
-                moduleResolution: ModuleResolutionKind.Bundler,
-                paths: tsconfig.compilerOptions.paths
-            },
-            includeExternal: ["clsx"]
-        })]
-    });
-    await esmBundle.write({file: `${outDir}/esm-types.d.ts`, format: "es"});
-    await esmBundle.close();
+    // Separate entry points let Rollup drop Node and Electron from the core declarations.
+    for (const [file, type] of [["esm-types", "CoreModules"], ["polyfill-types", "PolyfillModules"]]) {
+        const input = `${declarationsDir}/${file}.d.ts`;
+        await writeFile(input, `export type {${type} as ESMModules} from "./src/betterdiscord/api/esm";`);
+        const esmBundle = await rollup({
+            input,
+            plugins: [dts({
+                compilerOptions: {
+                    baseUrl: declarationsDir,
+                    moduleResolution: ModuleResolutionKind.Bundler,
+                    paths: tsconfig.compilerOptions.paths
+                },
+                includeExternal: ["clsx"]
+            })]
+        });
+        await esmBundle.write({file: `${outDir}/${file}.d.ts`, format: "es"});
+        await esmBundle.close();
+    }
 
-    const {modules, polyfills} = generateModuleDeclarations("./src/betterdiscord/api/esm.ts", "./esm-types");
+    const {modules, polyfills} = generateModuleDeclarations("./src/betterdiscord/api/esm.ts");
     await writeFile(`${outDir}/modules.d.ts`, modules, "utf-8");
     // Opt in, with `/// <reference types="@betterdiscord/types/polyfills" />`. Clashes with @types/node and electron
     await writeFile(`${outDir}/polyfills.d.ts`, polyfills, "utf-8");
+
+    // Monaco resolves declarations by virtual node_modules path. Ship only the entry
+    // points used by the editor and their transitive dependencies.
+    const libraries: Record<string, string> = {};
+    for (const [pkg, files] of Object.entries({
+        "@types/react": ["index", "global", "jsx-runtime", "jsx-dev-runtime"],
+        "@types/react-dom": ["index", "client"],
+        "@types/react-reconciler": ["index"],
+        "csstype": ["index"],
+        "clsx": ["clsx"]
+    })) {
+        const base = `node_modules/${pkg}`;
+        const license = await readFile(`${base}/${pkg === "clsx" ? "license" : "LICENSE"}`, "utf-8");
+        for (const file of files) {
+            const text = await readFile(`${base}/${file}.d.ts`, "utf-8");
+            libraries[`${pkg}/${file === "clsx" ? "index" : file}.d.ts`] = `/* ${license} */\n${text}`;
+        }
+    }
+    await writeFile(`${outDir}/editor-libs.json`, JSON.stringify(libraries));
 
     console.log("Assembling package...");
     await copyFile(`${packageDir}/package.json`, `${outDir}/package.json`);

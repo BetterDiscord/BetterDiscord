@@ -615,7 +615,7 @@ function useAddonMenu(manager: AddonManager) {
             id={name}
             checked={enabled}
             key={`bd.${manager.prefix}.${name}`}
-            disabled={addon?.partial}
+            disabled={addon?.partial || manager.isPending(name)}
             action={(e: React.MouseEvent) => {
                 if (!e.shiftKey) {
                     manager.toggleAddon(name);

@@ -6,8 +6,8 @@ import Patcher from "./patcher";
 
 import type Monaco from "monaco-editor";
 
-import fs from "fs";
-import path from "path";
+import {readEditorLibraries} from "@common/editorlibs";
+import {configureJavaScript} from "@common/monaco";
 import config from "@stores/config";
 
 // List of all global classNames (from the app helmet stuff)
@@ -147,31 +147,6 @@ export default new class Editor {
         });
     }
 
-    private initTSServer(monaco: typeof Monaco) {
-        const ts = monaco.languages.typescript;
-
-        if (fs.existsSync(config.get("typesPath"))) {
-            for (const file of fs.readdirSync(config.get("typesPath"))) {
-                if (!file.endsWith(".d.ts")) continue;
-
-                const types = fs.readFileSync(path.join(config.get("typesPath"), file), "utf-8");
-
-                ts.javascriptDefaults.addExtraLib(types, `file:///node_modules/@betterdiscord/types/${file}`);
-            }
-        }
-
-        ts.javascriptDefaults.setCompilerOptions({
-            target: ts.ScriptTarget.ESNext,
-            module: ts.ModuleKind.ESNext,
-            moduleResolution: ts.ModuleResolutionKind.NodeJs,
-            jsx: ts.JsxEmit.ReactJSX,
-            allowJs: true,
-            strict: true,
-            noEmit: true,
-            lib: ["esnext", "dom"]
-        });
-    }
-
     async loadMonaco() {
         Logger.log("Editor", "Loading Monaco Editor");
         const baseUrl = `https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/${process.env.__MONACO_VERSION__}/min`;
@@ -208,7 +183,7 @@ export default new class Editor {
                 amdLoader(["vs/editor/editor.main"], res);
             });
 
-            this.initTSServer(monaco);
+            configureJavaScript(monaco, readEditorLibraries(config.get("typesPath")));
             this.initCSSServer(monaco);
 
             amdLoader(["vs/platform/clipboard/browser/clipboardService"], ({BrowserClipboardService}: {BrowserClipboardService: BrowserClipboardServiceType;}) => {
@@ -219,16 +194,6 @@ export default new class Editor {
 
                     return Promise.resolve(DiscordNative.clipboard.read());
                 });
-            });
-
-            // JS
-            monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
-                noSemanticValidation: true,
-                noSyntaxValidation: false
-            });
-            monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
-                target: monaco.languages.typescript.ScriptTarget.ESNext,
-                allowNonTsExtensions: true
             });
         }
         catch (e) {

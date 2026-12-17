@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 
 
-export const editorDeclarations = ["esm-types.d.ts", "index.d.ts", "modules.d.ts", "polyfills.d.ts"];
+export const editorDeclarations = ["esm-types.d.ts", "index.d.ts", "modules.d.ts", "polyfills.d.ts", "polyfill-types.d.ts", "editor-libs.json"];
 
 export default function (dist: string, allRequired: boolean) {
     console.log("");

@@ -8,6 +8,7 @@
         "esm-types.d.ts",
         "modules.d.ts",
         "polyfills.d.ts",
+        "polyfill-types.d.ts",
         "README.md",
         "LICENSE"
     ],

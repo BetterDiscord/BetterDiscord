@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import {editorDeclarations} from "./validate";
 
 
 export default function (dist: string, target: string) {
@@ -33,20 +34,10 @@ export default function (dist: string, target: string) {
         console.log(`    ✅ Copied ${file}`);
     }
 
-    // const optional = [
-    //     path.join(dist, "types", "esm-types.d.ts"),
-    //     path.join(dist, "types", "index.d.ts"),
-    //     path.join(dist, "types", "modules.d.ts")
-    // ];
-
-    // for (const file of optional) {
-    //     const exists = fs.existsSync(file);
-    //     if (!exists) {
-    //         console.log(`    ❌ Optional file missing: ${file}`);
-    //         continue;
-    //     }
-
-    //     fs.copyFileSync(file, path.join(target, path.relative(dist, file)));
-    //     console.log(`    ✅ Copied ${file}`);
-    // }
+    for (const file of editorDeclarations) {
+        const source = path.join(dist, "types", file);
+        if (!fs.existsSync(source)) continue;
+        fs.mkdirSync(path.join(target, "types"), {recursive: true});
+        fs.copyFileSync(source, path.join(target, "types", file));
+    }
 };

@@ -127,13 +127,16 @@ const KEYWORDS_BEFORE_EXPR = new Set([
     "return", "typeof", "instanceof", "in", "of", "new", "delete", "void",
     "throw", "case", "do", "else", "yield", "await", "extends",
 ]);
+const CONTROL = new Set(["if", "while", "for", "with", "switch", "catch"]);
 const NAME = /[$_\p{ID_Start}][$‌‍\p{ID_Continue}]*/uy;
 const NUMBER = /(?:\d|\.\d)[\w.]*/y;
 const PUNCT = /\.\.\.|\?\.(?!\d)|=>|[=!]==?|[<>]=|&&=?|\|\|=?|\?\?=?|\*\*=?|\+\+|--|<<=?|>>>?=?|[-+*%&|^/]=|[^]/y;
 
 function tokenize(code: string): Token[] {
     const tokens: Token[] = [];
-    const braces: Array<"{" | "tpl"> = []; // "tpl" for `${`
+    const braces: Array<"{" | "block" | "tpl"> = []; // "tpl" for `${`
+    const parens: boolean[] = [];
+    let statementEnd: Token | undefined;
     const n = code.length;
     let i = 0;
     let nl = false;
@@ -145,7 +148,7 @@ function tokenize(code: string): Token[] {
 
     const regexAllowed = (): boolean => {
         const t = tokens[tokens.length - 1] as Token | undefined;
-        if (!t) return true;
+        if (!t || t === statementEnd) return true;
         if (t.type === "name") return KEYWORDS_BEFORE_EXPR.has(t.value);
         if (t.type === "punct") return t.value !== ")" && t.value !== "]" && t.value !== "}";
         if (t.type === "tpl") return !t.tail; // right after `${`
@@ -208,14 +211,18 @@ function tokenize(code: string): Token[] {
         if (c === "`") {i = readTemplate(i + 1, true); continue;}
 
         if (c === "{") {
-            braces.push("{");
+            const prev = tokens.at(-1);
+            const block = prev === statementEnd || (prev?.type === "name" && ["else", "do", "try", "finally"].includes(prev.value));
+            braces.push(block ? "block" : "{");
             push("punct", c, i, i + 1);
             i++;
             continue;
         }
         if (c === "}") {
-            if (braces.pop() === "tpl") {i = readTemplate(i + 1, false); continue;}
+            const brace = braces.pop();
+            if (brace === "tpl") {i = readTemplate(i + 1, false); continue;}
             push("punct", c, i, i + 1);
+            if (brace === "block") statementEnd = tokens.at(-1);
             i++;
             continue;
         }
@@ -261,7 +268,12 @@ function tokenize(code: string): Token[] {
 
         PUNCT.lastIndex = i;
         const p = PUNCT.exec(code)![0]; // `[^]` always matches
+        if (p === "(") {
+            const prev = tokens.at(-1);
+            parens.push(prev?.type === "name" && CONTROL.has(prev.value) && ![".", "?."].includes(tokens.at(-2)?.value ?? ""));
+        }
         push("punct", p, i, i + p.length);
+        if (p === ")" && parens.pop()) statementEnd = tokens.at(-1);
         i += p.length;
     }
 
@@ -743,6 +755,8 @@ export function scanExports(code: string): ExportInfo[] {
 }
 
 export interface SectionReplacers {
+    /** Move generated static imports ahead of the body, retaining their original mappings. */
+    hoistImports?: boolean;
     /**
      * Return replacement text for the import, or null / undefined to keep it. `text` doesn't include
      * the trailing `;`, so the original one stays.
@@ -786,7 +800,7 @@ const joinChunks = (chunks: Chunk[]): string => {
     return out;
 };
 
-function transform(code: string, scan: ModuleScan, {imports, exports, importMeta}: SectionReplacers): Chunk[] {
+function transform(code: string, scan: ModuleScan, {imports, exports, importMeta, hoistImports}: SectionReplacers): Chunk[] {
     const sections: Section[] = [];
 
     if (importMeta) {
@@ -871,7 +885,15 @@ function transform(code: string, scan: ModuleScan, {imports, exports, importMeta
         return (s.output = next == null ? chunks : embed(next, s.start, candidates));
     };
 
-    return stitch(0, code.length, roots);
+    if (!hoistImports) return stitch(0, code.length, roots);
+
+    const prelude: Chunk[] = [];
+    for (const section of roots) {
+        if (section.kind !== "import" || section.info.dynamic) continue;
+        prelude.push(...render(section));
+        section.output = [];
+    }
+    return prelude.concat(stitch(0, code.length, roots));
 }
 
 /**
@@ -970,13 +992,10 @@ function buildSourceMap(code: string, tokens: Token[], chunks: Chunk[], options:
 
     // Move the output position past code[from, to)
     const advance = (from: number, to: number): void => {
-        const last = code.lastIndexOf("\n", to - 1);
-        if (last < from) {
-            genCol += to - from;
-            return;
-        }
-        for (let k = code.indexOf("\n", from); k !== -1 && k <= last; k = code.indexOf("\n", k + 1)) genLine++;
-        genCol = to - last - 1;
+        const line = findLine(lineStarts, to);
+        const delta = line - findLine(lineStarts, from);
+        genLine += delta;
+        genCol = delta ? to - lineStarts[line] : genCol + to - from;
     };
 
     // First token starting at or after `pos`

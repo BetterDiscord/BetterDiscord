@@ -1,5 +1,6 @@
 import clsx from "clsx";
 
+import {createResources, type StartHook, type StopHook} from "@modules/esmlifecycle";
 import PluginManager, {type Plugin} from "@modules/pluginmanager";
 import ThemeManager from "@modules/thememanager";
 import DiscordModules from "@modules/discordmodules";
@@ -269,10 +270,10 @@ function createSelf(plugin: Plugin, runtime: ReturnType<typeof generateRuntime>)
         manifest: Object.freeze(manifest),
         isEnabled: () => PluginManager.isEnabled(plugin.id),
         url: source,
-        onStart(callback: () => void | (() => void)) {
+        onStart(callback: StartHook) {
             runtime.actions.start.add(callback);
         },
-        onStop(undo: () => void) {
+        onStop(undo: StopHook) {
             runtime.actions.stop.add(undo);
         }
     });
@@ -292,27 +293,14 @@ function generateRuntime(pluginId: string) {
     const logger = new BoundLogger(pluginId);
     const hooks = new BoundHooks(pluginId);
 
-    /** Undo functions for everything the plugin created that BD has to clean up when it stops */
-    const cleanups = new Set<() => void>();
-
-    /** Tracks an undo so it runs when the plugin stops. Calling the returned function early untracks it */
-    function track<T>(undo: T): T {
-        if (typeof undo !== "function") return undo;
-
-        const wrapped = () => {
-            cleanups.delete(wrapped);
-            undo();
-        };
-
-        cleanups.add(wrapped);
-        return wrapped as T;
-    }
+    const resources = createResources();
+    const {assertActive, track} = resources;
 
     /** Styles are namespaced so plugins can't overwrite or remove each others */
-    const styleId = (id?: string) => (id ? `bd-module-${pluginId}-${id}` : `bd-module-${pluginId}`);
+    const styleId = (id = "") => `bd-module-${pluginId.length}-${pluginId}-${id}`;
 
     function removeStyle(id?: string) {
-        DOMManager.removeStyle(styleId(id));
+        if (!resources.stopped) DOMManager.removeStyle(styleId(id));
     }
 
     function addStyle(css: string): () => void;
@@ -325,12 +313,16 @@ function generateRuntime(pluginId: string) {
             name = undefined;
         }
 
-        DOMManager.injectStyle(styleId(name), css);
-        return track(() => removeStyle(name));
+        const key = styleId(name);
+        return resources.register(() => {
+            DOMManager.injectStyle(key, css);
+            return () => DOMManager.removeStyle(key);
+        });
     }
 
     // Both observers stop after firing once, so they untrack themselves when they fire
     function onAdded(selector: string, callback: (element: Element) => void) {
+        assertActive();
         const ref: {fired?: boolean, undo?: () => void;} = {};
 
         const result = DOMManager.onAdded(selector, (element) => {
@@ -347,6 +339,7 @@ function generateRuntime(pluginId: string) {
     }
 
     function onRemoved(node: HTMLElement, callback: () => void) {
+        assertActive();
         const ref: {undo?: () => void;} = {};
 
         ref.undo = track(DOMManager.onRemoved(node, () => {
@@ -358,23 +351,28 @@ function generateRuntime(pluginId: string) {
     }
 
     function register(command: Command) {
+        assertActive();
         if (pluginId === "BetterDiscord") throw new Error("Plugins cannot register commands as BetterDiscord");
         if (typeof command !== "object" || !command?.id || !command?.name || !command?.execute) return;
 
-        return track(CommandManager.registerCommand(pluginId, command));
+        return resources.register(() => CommandManager.registerCommand(pluginId, command));
     }
 
     const pluginEntries = [
         ["@betterdiscord/patcher", {
-            before: ((...args: Parameters<BoundPatcher["before"]>) => track(patcher.before(...args))) as BoundPatcher["before"],
-            instead: ((...args: Parameters<BoundPatcher["instead"]>) => track(patcher.instead(...args))) as BoundPatcher["instead"],
-            after: ((...args: Parameters<BoundPatcher["after"]>) => track(patcher.after(...args))) as BoundPatcher["after"]
+            before: ((...args: Parameters<BoundPatcher["before"]>) => resources.register(() => patcher.before(...args))) as BoundPatcher["before"],
+            instead: ((...args: Parameters<BoundPatcher["instead"]>) => resources.register(() => patcher.instead(...args))) as BoundPatcher["instead"],
+            after: ((...args: Parameters<BoundPatcher["after"]>) => resources.register(() => patcher.after(...args))) as BoundPatcher["after"]
         }],
         ["@betterdiscord/menu/patcher", {
-            patch: (navId: string | RegExp, callback: PatchCallback) => track(baseMenu.patch(navId, callback))
+            patch: (navId: string | RegExp, callback: PatchCallback) => resources.register(() => baseMenu.patch(navId, callback))
         }],
         ["@betterdiscord/utils/dom", {
-            ...bind(baseDOM, ["animate", "parseHTML", "createElement"]),
+            ...bind(baseDOM, ["parseHTML", "createElement"]),
+            animate(...args: Parameters<typeof baseDOM.animate>) {
+                assertActive();
+                return track(baseDOM.animate(...args));
+            },
             onAdded,
             onRemoved
         }],
@@ -406,49 +404,21 @@ function generateRuntime(pluginId: string) {
 
     return {
         actions: {
-            start: new Set<() => void | (() => void)>(),
-            stop: new Set<() => void>()
+            start: new Set<StartHook>(),
+            stop: new Set<StopHook>()
         },
         /** Undoes everything the plugin registered through the runtime. Called when the plugin stops */
-        stop() {
-            for (const undo of this.actions.stop) {
-                try {
-                    undo();
-                }
-                catch (error) {
-                    logger.stacktrace("Failed to clean up", error as Error);
-                }
-            }
-
-            const pending = [...cleanups];
-            cleanups.clear();
-
-            for (const undo of pending) {
-                try {
-                    undo();
-                }
-                catch (error) {
-                    logger.stacktrace("Failed to clean up", error as Error);
-                }
-            }
+        stop(): void | Promise<void> {
+            if (resources.stopped) return;
+            const pending = resources.stop(this.actions.stop, error => logger.stacktrace("Failed to clean up", error as Error));
 
             // Catch anything that slipped past tracking
             patcher.unpatchAll();
-            CommandManager.unregisterAll(pluginId);
+            if (pluginId !== "BetterDiscord") CommandManager.unregisterAll(pluginId);
+            return pending;
         },
         start() {
-            for (const element of this.actions.start) {
-                const ret = element();
-
-                if (typeof ret === "function") {
-                    const undo = () => {
-                        this.actions.stop.delete(undo);
-                        ret();
-                    };
-
-                    this.actions.stop.add(undo);
-                }
-            }
+            return resources.start(this.actions.start);
         },
         modules,
         /** Only here so the exported module types can be derived from it, see {@link ESMModules} */
@@ -473,14 +443,15 @@ export type PolyfillModules =
  * Every module a plugin can import and its type.
  * `scripts/types.ts` turns this into the `declare module` blocks of `@betterdiscord/types`, so exporting a module here is enough to type it.
  */
-export type ESMModules =
+export type ESMModules = CoreModules & PolyfillModules;
+
+export type CoreModules =
     EntriesToRecord<typeof unboundEntries> &
     EntriesToRecord<ReturnType<typeof generateRuntime>["pluginEntries"]> & {
         "@betterdiscord/self": PluginSelfInstance;
         "@betterdiscord/webpack/stores": typeof Stores;
         "@betterdiscord/webpack/modules": typeof webpackModules;
-    } &
-    PolyfillModules;
+    };
 
 export function createModuleRuntime(plugin: Plugin) {
     const runtime = generateRuntime(plugin.id);

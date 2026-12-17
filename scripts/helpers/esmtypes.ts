@@ -14,9 +14,8 @@ const alwaysWhole = new Set(["process", "node:process"]);
  * they would clash with `@types/node` and `electron` so they go in a file plugins opt in to.
  *
  * @param entry Path of esm.ts
- * @param typesFile Import path of the bundled declarations that export `ESMModules`
  */
-export function generateModuleDeclarations(entry: string, typesFile: string): {modules: string, polyfills: string} {
+export function generateModuleDeclarations(entry: string): {modules: string, polyfills: string} {
     const configPath = ts.findConfigFile("./", ts.sys.fileExists, "tsconfig.json")!;
     const config = ts.getParsedCommandLineOfConfigFile(configPath, {}, {...ts.sys, onUnRecoverableConfigFileDiagnostic: d => {throw new Error(ts.flattenDiagnosticMessageText(d.messageText, "\n"));}})!;
     const program = ts.createProgram([entry], config.options);
@@ -33,7 +32,7 @@ export function generateModuleDeclarations(entry: string, typesFile: string): {m
     const polyfillNames = new Set(checker.getPropertiesOfType(checker.getTypeAtLocation(findAlias("PolyfillModules").name)).map(p => p.name));
 
     const root = checker.getTypeAtLocation(alias.name);
-    const ref = (spec: string) => `import(${JSON.stringify(typesFile)}).ESMModules[${JSON.stringify(spec)}]`;
+
     const identifier = /^[A-Za-z_$][\w$]*$/;
 
     const blocks: string[] = [];
@@ -43,6 +42,8 @@ export function generateModuleDeclarations(entry: string, typesFile: string): {m
         const spec = prop.name;
         if (skip.has(spec)) continue;
 
+        const bundle = polyfillNames.has(spec) ? "./polyfill-types" : "./esm-types";
+        const ref = `import("${bundle}").ESMModules[${JSON.stringify(spec)}]`;
         const type = checker.getTypeOfSymbol(prop);
         const members = checker.getPropertiesOfType(type).filter(m => identifier.test(m.name));
         const lines: string[] = [];
@@ -51,11 +52,12 @@ export function generateModuleDeclarations(entry: string, typesFile: string): {m
         const whole = alwaysWhole.has(spec) || members.length === 0 || checker.getIndexInfosOfType(type).length > 0 || type.getCallSignatures().length > 0 || type.getConstructSignatures().length > 0;
 
         if (whole) {
-            lines.push(`    const module: ${ref(spec)};`, "    export = module;");
+            lines.push(`    const module: ${ref};`, "    export = module;");
         }
         else {
+            lines.push(`    const module: ${ref};`, "    export default module;");
             for (const member of members) {
-                lines.push(`    export const ${member.name}: ${ref(spec)}[${JSON.stringify(member.name)}];`);
+                lines.push(`    export const ${member.name}: ${ref}[${JSON.stringify(member.name)}];`);
             }
         }
 

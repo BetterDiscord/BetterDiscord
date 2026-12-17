@@ -110,6 +110,7 @@ export default function AddonList({store}: {store: AddonManager;}) {
 
 
     const addonList = useStateFromStores(store, () => store.addonList.concat(), [store], true);
+    const pending = useStateFromStores(store, () => store.addonList.filter(a => store.isPending(a.id)).map(a => a.id), [store], true);
     const addonState = useStateFromStores(store, () => Object.assign({}, store.state), [store], true);
 
     const onChange = useCallback((id: string) => {
@@ -178,11 +179,12 @@ export default function AddonList({store}: {store: AddonManager;}) {
 
         return sorted.map(addon => {
             const hasSettings = store.hasSettings(addon);
+            const busy = pending.includes(addon.id);
             return <ErrorBoundary id={addon.id} name="AddonCard">
-                <AddonCard store={store} disabled={addon.partial} type={store.prefix as AddonType} editAddon={() => triggerEdit(addon.id)} deleteAddon={() => triggerDelete(addon.id)} key={addon.id} addon={addon} onChange={onChange} enabled={addonState[addon.id]} hasSettings={hasSettings} />
+                <AddonCard store={store} disabled={addon.partial || busy} type={store.prefix as AddonType} editAddon={() => triggerEdit(addon.id)} deleteAddon={() => triggerDelete(addon.id)} key={addon.id} addon={addon} onChange={onChange} enabled={!busy && addonState[addon.id]} hasSettings={hasSettings} />
             </ErrorBoundary>;
         });
-    }, [store, addonList, addonState, onChange, triggerDelete, triggerEdit, query, ascending, sort]);
+    }, [store, addonList, addonState, pending, onChange, triggerDelete, triggerEdit, query, ascending, sort]);
 
     const hasAddonsInstalled = addonList.length !== 0;
     const isSearching = !!query;

@@ -151,7 +151,7 @@ export default function AddonCard({addon, enabled, type, disabled, onChange: par
             <Switch disabled={disabled} value={enabled} onChange={onChange} />
         </div>
         <div className="bd-description-wrap">
-            {disabled && <div className="banner banner-danger"><ShieldAlertIcon className="bd-icon" />{`An error was encountered while trying to load this ${type}.`}</div>}
+            {addon.partial && <div className="banner banner-danger"><ShieldAlertIcon className="bd-icon" />{`An error was encountered while trying to load this ${type}.`}</div>}
             <div className="bd-description">{SimpleMarkdown.parseToReact(addonText(addon.description))}</div>
         </div>
         {footer}

@@ -50,7 +50,7 @@ based on the shape of the API surface, not the BetterDiscord release version.
 
 ## ESM plugins
 
-The package also declares every module an ESM plugin can import (`@betterdiscord/patcher`, `@betterdiscord/webpack`, `@betterdiscord/components`, ...), so imports are typed without any extra setup:
+The package declares the BetterDiscord modules an ESM plugin can import (`@betterdiscord/patcher`, `@betterdiscord/webpack`, `@betterdiscord/components`, ...), so imports are typed without any extra setup:
 
 ```ts
 import {after} from "@betterdiscord/patcher";
@@ -58,3 +58,14 @@ import {getByKeys} from "@betterdiscord/webpack";
 ```
 
 These declarations are generated from `src/betterdiscord/api/esm.ts`.
+
+
+An ESM plugin can use top-level `await`. If the file has no static import, export, or
+`import.meta`, set `@type module` in the plugin header to select the ESM loader.
+BetterDiscord evaluates the module once per loaded plugin. Disabling and re-enabling
+keeps module state and the same `import.meta` object. Updating or replacing the plugin
+creates a new instance. Each enable runs the `onStart` hooks before the exported
+`start()` function.
+
+The core declarations don't require Node or Electron types. To opt into the
+polyfill declarations, reference `@betterdiscord/types/polyfills` separately.
