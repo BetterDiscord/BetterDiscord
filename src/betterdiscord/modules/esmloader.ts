@@ -3,7 +3,14 @@ import {inlineSourceMap, replaceSectionsWithMap} from "./scan";
 const IDENT = /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u;
 const prop = (name: string) => (IDENT.test(name) ? `.${name}` : `[${JSON.stringify(name)}]`);
 
-export function evaluateModule(content: string, source: string, modules: Map<string, unknown>) {
+export function pluginSourceURL(filename: string) {
+    return `betterdiscord://betterdiscord/plugins/${encodeURIComponent(filename)}`;
+}
+
+export type CompiledModule = (connection: object, require: () => never) => Promise<void> | undefined;
+
+/** Only cache executable code. The connection and all its bindings belong to one enable. */
+export function compileModule(content: string, source: string): CompiledModule {
     const connectionKey = `__betterdiscord_esm_connect_${crypto.randomUUID().replaceAll("-", "_")}`;
     const dynamic = `${connectionKey}.import`;
     const require = `${connectionKey}.require`;
@@ -14,17 +21,10 @@ export function evaluateModule(content: string, source: string, modules: Map<str
         hoistImports: true,
         imports(imp, text) {
             if (imp.dynamic) {
-                if (imp.expression) {
-                    // Keep the transformed arguments, including nested imports and import.meta.
-                    const args = text.slice("import".length);
-                    return `((path, options) => ${dynamic}(path, () => import(path, options)))${args}`;
-                }
-
-                if (modules.has(imp.source!)) {
-                    return `Promise.resolve(${connectionKey}.namespace(${JSON.stringify(imp.source)}))`;
-                }
-
-                return null;
+                // Resolve both literal and computed imports against the current instance.
+                // Keep an identifier after "await" so the sync compiler cannot parse it as await(...).
+                const args = text.slice("import".length);
+                return `${dynamic}${args}`;
             }
 
             const path = JSON.stringify(imp.source);
@@ -60,6 +60,19 @@ export function evaluateModule(content: string, source: string, modules: Map<str
         lineOffset: 3
     });
 
+    const footer = `\n${inlineSourceMap(map)}\n//# sourceURL=${source}`;
+    try {
+        return new Function(connectionKey, "require", `"use strict"; {\n${code}\n}${footer}`) as CompiledModule; // eslint-disable-line no-new-func
+    }
+    catch (error) {
+        // Only retry compilation. Executing the body twice would duplicate side effects.
+        if (!(error instanceof SyntaxError) || !/\bawait\b/.test(code)) throw error;
+        // Keep the first line of plugin code at the same source-map offset.
+        return new Function(connectionKey, "require", `"use strict"; return (async () => {\n${code}\n})();${footer}`) as CompiledModule; // eslint-disable-line no-new-func
+    }
+}
+
+export function evaluateModule(wrapped: CompiledModule, modules: Map<string, unknown>) {
     const namespaces = new Map<string, object>();
     const stars = new Set<object>();
     const connection = {
@@ -81,25 +94,14 @@ export function evaluateModule(content: string, source: string, modules: Map<str
             namespaces.set(path, ns);
             return ns;
         },
-        import(path: string, originalImport: () => Promise<unknown>) {
-            return modules.has(path) ? Promise.resolve(this.namespace(path)) : originalImport();
+        import(path: string, options?: ImportCallOptions) {
+            return modules.has(path) ? Promise.resolve(this.namespace(path)) : import(path, options);
         },
         star(value: object) {
             stars.add(value);
         }
     };
 
-    const footer = `\n${inlineSourceMap(map)}\n//# sourceURL=${source}`;
-    let wrapped: (context: typeof connection, require: () => never) => Promise<void> | undefined;
-    try {
-        wrapped = new Function(connectionKey, "require", `"use strict"; {\n${code}\n}${footer}`) as typeof wrapped; // eslint-disable-line no-new-func
-    }
-    catch (error) {
-        // Only retry compilation. Executing the body twice would duplicate side effects.
-        if (!(error instanceof SyntaxError) || !/\bawait\b/.test(code)) throw error;
-        // Keep the first line of plugin code at the same source-map offset.
-        wrapped = new Function(connectionKey, "require", `"use strict"; return (async () => {\n${code}\n})();${footer}`) as typeof wrapped; // eslint-disable-line no-new-func
-    }
     const pending: Promise<void> | undefined = wrapped(connection, () => {throw new Error("require is not supported");});
 
     const finish = () => {

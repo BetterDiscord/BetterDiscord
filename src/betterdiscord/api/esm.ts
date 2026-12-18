@@ -1,6 +1,7 @@
 import clsx from "clsx";
 
-import {createResources, type StartHook, type StopHook} from "@modules/esmlifecycle";
+import {pluginSourceURL} from "@modules/esmloader";
+import {createResources} from "@modules/esmlifecycle";
 import PluginManager, {type Plugin} from "@modules/pluginmanager";
 import ThemeManager from "@modules/thememanager";
 import DiscordModules from "@modules/discordmodules";
@@ -18,6 +19,7 @@ import Utils from "./utils";
 import Webpack from "./webpack";
 import ContextMenu, {type PatchCallback} from "./contextmenu";
 import Net from "./net";
+import type {NativeRequestInit} from "@common/native-fetch";
 import {BoundLogger} from "./logger";
 import {BaseDOM} from "./dom";
 import {BoundData} from "./data";
@@ -132,6 +134,25 @@ const filters = {
 // A default import is the whole module, so `clsx` has to be callable and also have a `clsx` export
 const clsxModule = Object.assign((...args: Parameters<typeof clsx>) => clsx(...args), {clsx});
 
+const webpackMethods = bind(WebpackInstance, [
+    "getModule",
+    "getModules",
+    "getById",
+    "getProxy",
+    "getByKeys",
+    "getByPrototypeKeys",
+    "getByRegex",
+    "getBySource",
+    "getByStrings",
+    "getAllByKeys",
+    "getAllByPrototypeKeys",
+    "getAllByRegex",
+    "getAllBySource",
+    "getAllByStrings",
+    "getBulk",
+    "getBulkKeyed"
+]);
+
 const unboundEntries = [
     ["react/jsx-runtime", jsxRuntime],
     ["clsx", clsxModule],
@@ -174,8 +195,6 @@ const unboundEntries = [
     }],
     ["@betterdiscord/utils/react", pick(ReactUtilsInstance, ["getInternalInstance", "getOwnerInstance", "getType", "wrapElement", "wrapInHooks"])],
 
-    ["@betterdiscord/net", bind(NetInstance, ["fetch"])],
-
     ["@betterdiscord/addons", {
         get themes() {return getAddonAPIs().themes;},
         get plugins() {return getAddonAPIs().plugins;}
@@ -194,28 +213,6 @@ const unboundEntries = [
     ])],
     ["@betterdiscord/ui/settings", bind(UIInstance, ["buildSettingItem", "buildSettingsPanel"])],
 
-    ["@betterdiscord/webpack", {
-        modules: webpackModules,
-        ...bind(WebpackInstance, [
-            "getModule",
-            "getModules",
-            "getById",
-            "getProxy",
-            "getByKeys",
-            "getByPrototypeKeys",
-            "getByRegex",
-            "getBySource",
-            "getByStrings",
-            "getAllByKeys",
-            "getAllByPrototypeKeys",
-            "getAllByRegex",
-            "getAllBySource",
-            "getAllByStrings",
-            "getBulk",
-            "getBulkKeyed",
-            "waitForModule"
-        ])
-    }],
     ["@betterdiscord/webpack/filters", filters],
     ["@betterdiscord/webpack/utils", {loadEntry, forceLoad}]
 ] as const;
@@ -264,18 +261,15 @@ function createSelf(plugin: Plugin, runtime: ReturnType<typeof generateRuntime>)
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const {fileContent, exports, instance, ...manifest} = plugin;
 
-    const source = `betterdiscord://betterdiscord/plugins/${plugin.filename}`;
-
     return Object.freeze({
         manifest: Object.freeze(manifest),
-        isEnabled: () => PluginManager.isEnabled(plugin.id),
-        url: source,
-        onStart(callback: StartHook) {
-            runtime.actions.start.add(callback);
-        },
-        onStop(undo: StopHook) {
-            runtime.actions.stop.add(undo);
-        }
+        url: pluginSourceURL(plugin.filename),
+        /** Aborted when this instance starts shutting down. */
+        signal: runtime.signal,
+        // Temporarily disabled until the onStart API is finalized.
+        // onStart: runtime.onStart,
+        /** Runs once when this instance stops. */
+        onStop: runtime.onStop
     });
 }
 
@@ -359,6 +353,24 @@ function generateRuntime(pluginId: string) {
     }
 
     const pluginEntries = [
+        ["@betterdiscord/net", {
+            async fetch(input: string | URL | Request, init?: NativeRequestInit) {
+                // An explicit init.signal (including null) overrides the Request signal.
+                let caller = init?.signal;
+                if (caller === undefined && input instanceof Request) caller = input.signal;
+                const signal = resources.combineSignal(caller);
+                signal.throwIfAborted();
+                return NetInstance.fetch(input, {...init, signal});
+            }
+        }],
+        ["@betterdiscord/webpack", {
+            modules: webpackModules,
+            ...webpackMethods,
+            waitForModule<T>(filter: WebpackTypes.ModuleFilter, options?: WebpackTypes.LazyOptions) {
+                const signal = resources.combineSignal(options?.signal);
+                return WebpackInstance.waitForModule<T>(filter, {...options, signal});
+            }
+        }],
         ["@betterdiscord/patcher", {
             before: ((...args: Parameters<BoundPatcher["before"]>) => resources.register(() => patcher.before(...args))) as BoundPatcher["before"],
             instead: ((...args: Parameters<BoundPatcher["instead"]>) => resources.register(() => patcher.instead(...args))) as BoundPatcher["instead"],
@@ -403,22 +415,21 @@ function generateRuntime(pluginId: string) {
     ]);
 
     return {
-        actions: {
-            start: new Set<StartHook>(),
-            stop: new Set<StopHook>()
-        },
+        signal: resources.signal,
+        abort: resources.abort,
+        start: resources.start,
+        // onStart: resources.onStart,
+        // startHooks: resources.startHooks,
+        onStop: resources.onStop,
         /** Undoes everything the plugin registered through the runtime. Called when the plugin stops */
         stop(): void | Promise<void> {
             if (resources.stopped) return;
-            const pending = resources.stop(this.actions.stop, error => logger.stacktrace("Failed to clean up", error as Error));
+            const pending = resources.stop(error => logger.stacktrace("Failed to clean up", error as Error));
 
             // Catch anything that slipped past tracking
             patcher.unpatchAll();
             if (pluginId !== "BetterDiscord") CommandManager.unregisterAll(pluginId);
             return pending;
-        },
-        start() {
-            return resources.start(this.actions.start);
         },
         modules,
         /** Only here so the exported module types can be derived from it, see {@link ESMModules} */

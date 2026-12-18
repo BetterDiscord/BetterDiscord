@@ -9,7 +9,7 @@ import {t} from "@common/i18n";
 import Events from "./emitter";
 import {detectModuleType, type ModuleType} from "./scan";
 import {createPluginInstance} from "./esmlifecycle";
-import {evaluateModule} from "./esmloader";
+import {compileModule, evaluateModule, pluginSourceURL, type CompiledModule} from "./esmloader";
 import {createModuleRuntime} from "../api/esm";
 import {createElement} from "react";
 
@@ -110,6 +110,8 @@ class PluginManager extends AddonManager<Plugin> {
     language = "javascript";
     order = 3;
 
+    // Reloading creates a new plugin record, so it cannot reuse stale code.
+    private readonly compiled = new WeakMap<Plugin, CompiledModule>();
     private readonly pending = new Map<string, Promise<void>>();
 
     override isPending(id: string) {
@@ -169,7 +171,7 @@ class PluginManager extends AddonManager<Plugin> {
                 exports: {} as PluginExport
             } as PluginModule;
 
-            plugin.fileContent += normalizeExports + `\n//# sourceURL=betterdiscord://betterdiscord/plugins/${plugin.filename}`;
+            plugin.fileContent += normalizeExports + `\n//# sourceURL=${pluginSourceURL(plugin.filename)}`;
 
             // Wrap the plugin in a function and run it
             const wrappedPlugin = new Function("require", "module", "exports", "__filename", "__dirname", plugin.fileContent!); // eslint-disable-line no-new-func
@@ -233,21 +235,13 @@ class PluginManager extends AddonManager<Plugin> {
         }
     }
 
-    module(plugin: Plugin) {
-        const runtime = createModuleRuntime(plugin);
-
+    private compile(plugin: Plugin) {
         try {
-            const source = `betterdiscord://betterdiscord/plugins/${plugin.filename}`;
-            const connection = evaluateModule(plugin.fileContent!, source, runtime.modules);
-            if (Config.isDevelopment) Object.defineProperty(plugin, "connection", {value: {...connection, runtime}, configurable: true});
-
-            const instance = createPluginInstance(connection.exports, runtime, connection.ready, Settings => createElement(Settings));
-            plugin.exports = connection.exports;
-            plugin.instance = instance;
+            const source = pluginSourceURL(plugin.filename);
+            this.compiled.set(plugin, compileModule(plugin.fileContent!, source));
             delete plugin.fileContent;
         }
         catch (err) {
-            runtime.stop();
             this.showAddonError(plugin, t("Addons.compileError"), {
                 message: (err as Error).message,
                 stack: (err as Error).stack
@@ -256,6 +250,30 @@ class PluginManager extends AddonManager<Plugin> {
         }
 
         return true;
+    }
+
+    private startModule(plugin: Plugin, compiled: CompiledModule) {
+        const runtime = createModuleRuntime(plugin);
+        try {
+            const connection = evaluateModule(compiled, runtime.modules);
+            const instance = createPluginInstance(connection.exports, runtime, connection.ready, Settings => createElement(Settings));
+            if (Config.isDevelopment) Object.defineProperty(plugin, "connection", {value: {...connection, runtime}, configurable: true});
+            plugin.exports = connection.exports;
+            plugin.instance = instance;
+        }
+        catch (error) {
+            const cleanup = runtime.stop();
+            if (cleanup) return cleanup.then(() => {throw error;});
+            throw error;
+        }
+        return plugin.instance.start();
+    }
+
+    private releaseModule(plugin: Plugin) {
+        if (plugin.type !== "module") return;
+        delete plugin.instance;
+        delete plugin.exports;
+        if (Config.isDevelopment) Reflect.deleteProperty(plugin, "connection");
     }
 
     initAddon(plugin: Plugin) {
@@ -271,7 +289,7 @@ class PluginManager extends AddonManager<Plugin> {
             plugin.type = detectModuleType(plugin.fileContent!);
         }
 
-        return plugin.type === "module" ? this.module(plugin) : this.commonjs(plugin);
+        return plugin.type === "module" ? this.compile(plugin) : this.commonjs(plugin);
     }
 
     /** A plugin that hasn't started yet has no instance, so its source text stands in for it. */
@@ -295,14 +313,13 @@ class PluginManager extends AddonManager<Plugin> {
             return true;
         }
 
-        if (!plugin.instance) {
-            const loaded = this.loadAddon(plugin);
-            if (!loaded) return false;
-        }
+        if (!plugin.instance && !this.compiled.has(plugin) && !this.loadAddon(plugin)) return false;
+        if (plugin.type === "module" && plugin.instance) return false;
 
-        const instance = plugin.instance!;
         try {
-            const started = instance.start();
+            const started = plugin.type === "module"
+                ? this.startModule(plugin, this.compiled.get(plugin)!)
+                : plugin.instance!.start();
             if (plugin.type === "module" && started && typeof started.then === "function") {
                 this.awaitModule(plugin, started, () => this.finishStart(plugin), error => {
                     this.failStart(plugin, error);
@@ -315,12 +332,13 @@ class PluginManager extends AddonManager<Plugin> {
             return this.failStart(plugin, err);
         }
 
-        if (plugin.instance !== instance) return false;
+        if (!plugin.instance) return false;
         this.finishStart(plugin);
         return true;
     }
 
     private failStart(plugin: Plugin, error: unknown) {
+        this.releaseModule(plugin);
         const err = error instanceof Error ? error : new Error(String(error));
         // Disable the addon if it can't be started
         this.state[plugin.id] = false;
@@ -369,7 +387,10 @@ class PluginManager extends AddonManager<Plugin> {
         }
 
         const instance = plugin.instance;
-        if (plugin.type === "module" && instance) this.pending.delete(plugin.id);
+        if (plugin.type === "module" && instance) {
+            this.pending.delete(plugin.id);
+            this.releaseModule(plugin);
+        }
         try {
             const stopped = instance?.stop();
             if (plugin.type === "module" && stopped && typeof stopped.then === "function") {

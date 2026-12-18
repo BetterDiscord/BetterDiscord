@@ -1,7 +1,8 @@
 import type {EsmModuleExports, PluginInstance} from "./pluginmanager";
 import type {createModuleRuntime} from "../api/esm";
 
-type Runtime = Pick<ReturnType<typeof createModuleRuntime>, "actions" | "start" | "stop">;
+// Include "startHooks" in Runtime when re-enabling onStart.
+type Runtime = Pick<ReturnType<typeof createModuleRuntime>, "start" | "stop" | "abort">;
 
 /** Keep synchronous plugins synchronous while allowing module initialization to suspend. */
 export function createPluginInstance(
@@ -10,12 +11,13 @@ export function createPluginInstance(
     ready: Promise<void> | undefined,
     render: (component: React.ComponentType) => React.ReactNode
 ): PluginInstance {
-    let active = false;
+    let phase: "new" | "active" | "stopping" | "stopped" = "new";
     let initialized = false;
 
     function initialize() {
         if (exports.default) exports = exports.default;
-        if (!runtime.actions.start.size && typeof exports.start !== "function") {
+        // if (!runtime.startHooks.size && typeof exports.start !== "function") {
+        if (typeof exports.start !== "function") {
             throw new Error("Plugins must have a start function.");
         }
         const Settings = exports.Settings;
@@ -24,16 +26,15 @@ export function createPluginInstance(
     }
 
     function start() {
-        if (!active) return;
+        if (phase !== "active") return;
         if (!initialized) initialize();
-        const hooks = runtime.start();
-        if (hooks) return hooks.then(() => active ? exports.start?.() : undefined);
-        if (active) return exports.start?.();
+        // return runtime.start(() => phase === "active" ? exports.start?.() : undefined);
+        return runtime.start(() => exports.start!());
     }
 
     function cleanup() {
-        if (!active) return;
-        active = false;
+        if (phase === "stopped") return;
+        phase = "stopped";
         return runtime.stop();
     }
 
@@ -45,19 +46,28 @@ export function createPluginInstance(
 
     const instance: PluginInstance = {
         start() {
-            if (active) return;
-            active = true;
+            if (phase !== "new") return;
+            phase = "active";
             try {
-                const result = !initialized && ready ? ready.then(start) : start();
-                if (result && typeof result.then === "function") return Promise.resolve(result).catch(fail);
+                const result = ready ? ready.then(start) : start();
+                if (result && typeof result.then === "function") {
+                    return Promise.resolve(result).catch(error => {
+                        // A reload can abort startup while the exported stop() is still running.
+                        if (phase !== "active") return;
+                        return fail(error);
+                    });
+                }
             }
             catch (error) {
                 return fail(error);
             }
         },
         stop() {
-            if (!active) return;
+            if (phase !== "active") return;
+            phase = "stopping";
             try {
+                // Cancel pending work before stop() can wait on it.
+                runtime.abort();
                 const result = initialized ? exports.stop?.() : undefined;
                 if (result && typeof result.then === "function") return Promise.resolve(result).finally(cleanup);
             }
@@ -72,18 +82,25 @@ export function createPluginInstance(
     return instance;
 }
 
-export type StopHook = () => void | Promise<void>;
-type StartResult = void | StopHook;
-export type StartHook = () => StartResult | Promise<StartResult>;
+type StopHook = () => void | Promise<void>;
+// type StartResult = void | StopHook;
+// export type StartHook = () => StartResult | Promise<StartResult>;
 
 /** Each activation owns its cleanup handles, including those retained by plugin code. */
 export function createResources() {
     /** Undo functions for everything the plugin created that BD has to clean up when it stops */
     const cleanups = new Set<StopHook>();
 
+    // const startHooks = new Set<StartHook>();
+    // function onStart(callback: StartHook) {
+    //     startHooks.add(callback);
+    // }
+
+    const controller = new AbortController();
+    const stopHooks = new Set<StopHook>();
     let stopped = false;
     function assertActive() {
-        if (stopped) throw new Error("Cannot register resources after the plugin has stopped");
+        if (controller.signal.aborted) throw new Error("Cannot register resources after the plugin has stopped");
     }
 
     /** Tracks an undo so it runs when the plugin stops. Calling the returned function early untracks it */
@@ -103,58 +120,61 @@ export function createResources() {
         return wrapped as T;
     }
 
-    // Module-scope registrations survive toggles as factories. Each activation
-    // still gets independent, single-use cleanup handles.
-    const registrations = new Set<() => void>();
-    let evaluating = true;
-
     function register<T extends (() => void) | null | undefined>(install: () => T): T {
         assertActive();
-        let undo = track(install());
-        if (!evaluating || !undo) return undo;
-
-        const restore = () => {undo = track(install());};
-        registrations.add(restore);
-        return (() => {
-            if (registrations.delete(restore)) undo?.();
-        }) as T;
+        return track(install());
     }
 
-    function start(hooks: Iterable<StartHook>) {
-        evaluating = false;
-        if (stopped) {
-            stopped = false;
-            for (const restore of registrations) restore();
-        }
+    function start(run: () => void | Promise<void>) {
+        assertActive();
+        // const iterator = startHooks[Symbol.iterator]();
+        // function next(): void | Promise<void> {
+        //     for (let hook = iterator.next(); !hook.done; hook = iterator.next()) {
+        //         if (stopped) return;
+        //         const result = hook.value();
+        //         if (result && typeof result !== "function") {
+        //             return Promise.resolve(result).then(undo => {
+        //                 track(undo);
+        //                 return next();
+        //             });
+        //         }
+        //         track(result);
+        //     }
+        //     if (!stopped) return run();
+        // }
+        // return next();
+        return run();
+    }
 
-        const iterator = hooks[Symbol.iterator]();
-        function next(): void | Promise<void> {
-            for (let hook = iterator.next(); !hook.done; hook = iterator.next()) {
-                if (stopped) return;
-                const result = hook.value();
-                if (result && typeof result !== "function") {
-                    return Promise.resolve(result).then(undo => {
-                        track(undo);
-                        return next();
-                    });
-                }
-                track(result);
-            }
-        }
-        return next();
+    function onStop(callback: StopHook) {
+        assertActive();
+        stopHooks.add(callback);
     }
 
     return {
         start,
+        // startHooks,
+        // onStart,
+        onStop,
         register,
         assertActive,
         track,
+        signal: controller.signal,
+        combineSignal(caller?: AbortSignal | null) {
+            if (!caller || caller === controller.signal) return controller.signal;
+            return AbortSignal.any([controller.signal, caller]);
+        },
+        abort() {controller.abort();},
         get stopped() {return stopped;},
-        stop(onStop: Iterable<StopHook>, report: (error: unknown) => void) {
+        stop(report: (error: unknown) => void) {
             if (stopped) return;
             stopped = true;
+            controller.abort(); // Also covers failed evaluation and startup.
             const pending: Array<Promise<void>> = [];
-            for (const undo of [...onStop, ...cleanups]) {
+            const callbacks = [...stopHooks, ...cleanups];
+            stopHooks.clear();
+            cleanups.clear();
+            for (const undo of callbacks) {
                 try {
                     const result = undo();
                     if (result && typeof result.then === "function") pending.push(Promise.resolve(result).catch(report));
@@ -163,7 +183,6 @@ export function createResources() {
                     report(error);
                 }
             }
-            cleanups.clear();
             if (pending.length) return Promise.all(pending).then(() => {});
         }
     };
