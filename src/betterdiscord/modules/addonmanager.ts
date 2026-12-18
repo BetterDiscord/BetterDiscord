@@ -254,7 +254,7 @@ export default abstract class AddonManager<T extends Addon = Addon> extends Stor
         if (!addon) return false;
 
         if (this.state[addon.id]) {
-            if (isReload) this.stopAddon(addon);
+            if (isReload || this.isPending(addon.id)) this.stopAddon(addon);
             else this.disableAddon(addon);
         }
 
@@ -282,15 +282,18 @@ export default abstract class AddonManager<T extends Addon = Addon> extends Stor
         return true;
     }
 
+    /** A pending operation temporarily locks the switch without changing the saved preference. */
+    isPending(_id: string): boolean {return false;}
+
     isEnabled(idOrFile: string) {
         const addon = this.resolveAddon(idOrFile);
         if (!addon) return false;
-        return this.state[addon.id];
+        return !this.isPending(addon.id) && this.state[addon.id];
     }
 
     enableAddon(idOrAddon: string | T) {
         const addon = this.resolveAddon(idOrAddon);
-        if (!addon || addon.partial || this.state[addon.id]) return;
+        if (!addon || addon.partial || this.isPending(addon.id) || this.state[addon.id]) return;
 
         this.state[addon.id] = true;
         this.trigger("enabled", addon);
@@ -307,7 +310,7 @@ export default abstract class AddonManager<T extends Addon = Addon> extends Stor
 
     disableAddon(idOrAddon: string | T) {
         const addon = this.resolveAddon(idOrAddon);
-        if (!addon || addon.partial || !this.state[addon.id]) return;
+        if (!addon || addon.partial || this.isPending(addon.id) || !this.state[addon.id]) return;
 
         this.state[addon.id] = false;
         this.trigger("disabled", addon);

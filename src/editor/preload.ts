@@ -1,3 +1,4 @@
+import {readEditorLibraries} from "@common/editorlibs";
 import electron, {ipcRenderer} from "electron";
 import fs from "fs";
 import path from "path";
@@ -34,6 +35,9 @@ const editor = {
     type,
     filename,
     filepath,
+    libraries() {
+        return type === "plugin" ? readEditorLibraries(path.join(__dirname, "..", "types")) : {};
+    },
     read() {
         return fs.readFileSync(filepath, "utf-8");
     },

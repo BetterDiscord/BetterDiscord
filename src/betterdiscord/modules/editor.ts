@@ -6,6 +6,10 @@ import Patcher from "./patcher";
 
 import type Monaco from "monaco-editor";
 
+import {readEditorLibraries} from "@common/editorlibs";
+import {configureJavaScript} from "@common/monaco";
+import config from "@stores/config";
+
 // List of all global classNames (from the app helmet stuff)
 const knownGlobalClasses = [
     "theme-dark",
@@ -70,6 +74,79 @@ export default new class Editor {
         return this.initPromise;
     }
 
+    private initCSSServer(monaco: typeof Monaco) {
+        const seenIds: Record<PropertyKey, boolean> = {};
+        let size = 0;
+
+        const getSuggestions = () => {
+            const modules = getAllModules<Array<Record<string, string>>>((exports, module) => {
+                let isGood = seenIds[module.id];
+
+                if (typeof isGood === "undefined") {
+                    const key = Object.keys(exports)[0];
+                    isGood = typeof exports[key] === "string" && exports[key].startsWith(`${key}_`);
+
+                    seenIds[module.id] = isGood;
+                }
+
+                return isGood;
+            }, {
+                searchDefault: false
+            });
+
+            const classes = new Set(modules.flatMap((classNames) => Object.values(classNames).flatMap(m => String(m).split(" "))));
+
+            for (let index = 0; index < knownGlobalClasses.length; index++) {
+                classes.add(knownGlobalClasses[index]);
+            }
+
+            return classes;
+        };
+
+        let suggestions: Set<string>;
+        monaco.languages.registerCompletionItemProvider("css", {
+            provideCompletionItems: (model, position) => {
+                // Get text before cursor
+                const textBeforeCursor = model.getValueInRange(new monaco.Range(position.lineNumber, 1, position.lineNumber, position.column));
+
+                // Ensure we are inside a selector context (not inside properties)
+                if (!textBeforeCursor.match(/^\s*\.[\w-]*$/)) {
+                    return {suggestions: []}; // Don't show suggestions inside properties or elsewhere
+                }
+
+                const newSize = Object.keys(webpackRequire).length;
+                if (newSize !== size) {
+                    suggestions = getSuggestions();
+                    size = newSize;
+                }
+
+                const classes = new Set(suggestions);
+                for (const element of (document.all ?? document.querySelectorAll("*"))) {
+                    if (element instanceof Element) {
+                        const classList = element.classList.value.split(" ");
+
+                        for (let index = 0; index < classList.length; index++) {
+                            classes.add(classList[index]);
+                        }
+                    }
+                }
+
+                classes.delete("");
+
+                const suggestionsRange = monaco.Range.fromPositions(position);
+
+                return {
+                    suggestions: Array.from(classes, (className) => ({
+                        label: `.${className}`,
+                        kind: monaco.languages.CompletionItemKind.Class,
+                        insertText: className,
+                        range: suggestionsRange
+                    }))
+                };
+            }
+        });
+    }
+
     async loadMonaco() {
         Logger.log("Editor", "Loading Monaco Editor");
         const baseUrl = `https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/${process.env.__MONACO_VERSION__}/min`;
@@ -105,76 +182,9 @@ export default new class Editor {
             const monaco = await new Promise<typeof Monaco>((res) => {
                 amdLoader(["vs/editor/editor.main"], res);
             });
-            const seenIds: Record<PropertyKey, boolean> = {};
-            let size = 0;
 
-            const getSuggestions = () => {
-                const modules = getAllModules<Array<Record<string, string>>>((exports, module) => {
-                    let isGood = seenIds[module.id];
-
-                    if (typeof isGood === "undefined") {
-                        const key = Object.keys(exports)[0];
-                        isGood = typeof exports[key] === "string" && exports[key].startsWith(`${key}_`);
-
-                        seenIds[module.id] = isGood;
-                    }
-
-                    return isGood;
-                }, {
-                    searchDefault: false
-                });
-
-                const classes = new Set(modules.flatMap((classNames) => Object.values(classNames).flatMap(m => String(m).split(" "))));
-
-                for (let index = 0; index < knownGlobalClasses.length; index++) {
-                    classes.add(knownGlobalClasses[index]);
-                }
-
-                return classes;
-            };
-
-            let suggestions: Set<string>;
-            monaco.languages.registerCompletionItemProvider("css", {
-                provideCompletionItems: (model, position) => {
-                    // Get text before cursor
-                    const textBeforeCursor = model.getValueInRange(new monaco.Range(position.lineNumber, 1, position.lineNumber, position.column));
-
-                    // Ensure we are inside a selector context (not inside properties)
-                    if (!textBeforeCursor.match(/^\s*\.[\w-]*$/)) {
-                        return {suggestions: []}; // Don't show suggestions inside properties or elsewhere
-                    }
-
-                    const newSize = Object.keys(webpackRequire).length;
-                    if (newSize !== size) {
-                        suggestions = getSuggestions();
-                        size = newSize;
-                    }
-
-                    const classes = new Set(suggestions);
-                    for (const element of (document.all ?? document.querySelectorAll("*"))) {
-                        if (element instanceof Element) {
-                            const classList = element.classList.value.split(" ");
-
-                            for (let index = 0; index < classList.length; index++) {
-                                classes.add(classList[index]);
-                            }
-                        }
-                    }
-
-                    classes.delete("");
-
-                    const suggestionsRange = monaco.Range.fromPositions(position);
-
-                    return {
-                        suggestions: Array.from(classes, (className) => ({
-                            label: `.${className}`,
-                            kind: monaco.languages.CompletionItemKind.Class,
-                            insertText: className,
-                            range: suggestionsRange
-                        }))
-                    };
-                }
-            });
+            configureJavaScript(monaco, readEditorLibraries(config.get("typesPath")));
+            this.initCSSServer(monaco);
 
             amdLoader(["vs/platform/clipboard/browser/clipboardService"], ({BrowserClipboardService}: {BrowserClipboardService: BrowserClipboardServiceType;}) => {
                 Patcher.instead("monaco-editor", BrowserClipboardService.prototype, "readText", (that: any, [type]: [type?: string], original: (t?: string) => void) => {
@@ -184,16 +194,6 @@ export default new class Editor {
 
                     return Promise.resolve(DiscordNative.clipboard.read());
                 });
-            });
-
-            // JS
-            monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
-                noSemanticValidation: true,
-                noSyntaxValidation: false
-            });
-            monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
-                target: monaco.languages.typescript.ScriptTarget.ESNext,
-                allowNonTsExtensions: true
             });
         }
         catch (e) {

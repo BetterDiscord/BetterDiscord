@@ -3,9 +3,8 @@ import fs from "fs";
 import crypto from "crypto";
 import asar from "@electron/asar";
 
-import doSanityChecks from "./helpers/validate";
+import doSanityChecks, {editorDeclarations} from "./helpers/validate";
 import buildPackage from "./helpers/package";
-
 
 const dist = path.resolve(__dirname, "..", "dist");
 const bundleFile = path.join(dist, "betterdiscord.asar");
@@ -19,7 +18,8 @@ const files = [
     "dist/betterdiscord.js",
     "dist/editor/preload.js",
     "dist/editor/script.js",
-    "dist/editor/index.html"
+    "dist/editor/index.html",
+    ...editorDeclarations.map(file => `dist/types/${file}`)
 ];
 
 const makeHash = () => {
@@ -55,7 +55,7 @@ const makeBundle = function () {
     });
 };
 
-doSanityChecks(dist);
+doSanityChecks(dist, true);
 buildPackage(dist);
 // cleanOldAsar();
 makeBundle();

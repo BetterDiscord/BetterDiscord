@@ -17,6 +17,9 @@ class ConfigStore extends Store {
         pluginsPath: path.join(process.env.BETTERDISCORD_DATA_PATH!, "plugins"),
         themesPath: path.join(process.env.BETTERDISCORD_DATA_PATH!, "themes"),
         channelPath: path.join(process.env.BETTERDISCORD_DATA_PATH!, "data", window?.DiscordNative?.app?.getReleaseChannel?.() ?? "stable"),
+
+        installPath: process.env.BETTERDISCORD_INSTALL_PATH!,
+        typesPath: path.join(process.env.BETTERDISCORD_INSTALL_PATH!, "types")
     };
 
     get(id: keyof typeof this.data) {

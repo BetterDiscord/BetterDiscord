@@ -17,8 +17,8 @@ import Flex from "@ui/base/flex";
 import Button from "@ui/base/button";
 import KeyboardShortcut from "@ui/base/keyboardshortcut";
 import Spinner from "@ui/spinner";
-import Modal from "@ui/modals/modal.tsx";
-import CheckBox from "@ui/settings/components/checkbox.tsx";
+import Modal from "@ui/modals/modal";
+import CheckBox from "@ui/settings/components/checkbox";
 import TableInput from "@ui/settings/components/table";
 
 /**

@@ -154,6 +154,12 @@ class JsonStore extends Store {
         return this.pluginCache[pluginName][key] as T; // Return blindly to allow falsey values
     }
 
+    /** Returns a shallow clone of a plugin's data, nested objects are shared with the cache */
+    public getAllData(pluginName: string): Record<string, unknown> {
+        this.#ensurePluginData(pluginName);
+        return {...this.pluginCache[pluginName]};
+    }
+
     public useData<T>(pluginName: string, key: string): T {
         // eslint-disable-next-line react-hooks/rules-of-hooks
         const [state, setState] = useState(() => this.getData<T>(pluginName, key));

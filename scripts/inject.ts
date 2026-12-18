@@ -14,25 +14,11 @@ const releaseInput = useBdRelease ? args[3] && args[3].toLowerCase() : args[2] &
 const release = releaseInput === "canary" ? "Discord Canary" : releaseInput === "ptb" ? "Discord PTB" : "Discord";
 const bdPath = useBdRelease ? path.resolve(__dirname, "..", "dist", "betterdiscord.asar") : path.resolve(__dirname, "..", "dist");
 
-function checkPath(fp: string) {
-    try {
-        fs.accessSync(fp, fs.constants.R_OK | fs.constants.W_OK);
-        return "writable";
-    }
-    catch (err) {
-        const error = err as NodeJS.ErrnoException;
-
-        if (error.code === "ENOENT") return "missing";
-        if (error.code === "EACCES" || error.code === "EPERM") return "readonly";
-        throw error;
-    }
-}
-
 function requireToml<T extends object>(fp: string) {
     return Bun.TOML.parse(fs.readFileSync(fp, "utf-8")) as T;
 }
 
-const resources = await (async function () {
+async function resolveResources() {
     let basedir = "";
     if (process.platform === "win32") {
         basedir = path.join(process.env.LOCALAPPDATA!, release.replace(/ /g, ""));
@@ -48,19 +34,29 @@ const resources = await (async function () {
         basedir = path.join(process.env.XDG_CONFIG_HOME ? process.env.XDG_CONFIG_HOME : path.join(process.env.HOME!, ".config"), release.toLowerCase().replace(" ", ""));
     }
 
-    if (!fs.existsSync(basedir)) throw new Error(`No ${release} install at ${basedir}`);
+    if (process.platform !== "darwin") return findResources(basedir);
 
-    switch (checkPath(basedir)) {
-        case "missing":
-            console.log(`No ${release} install at ${basedir}`);
-            process.exit(1);
-            break;
-        case "readonly":
-            console.log(`Cannot access ${basedir}`);
-            console.log("Run the command in sudo");
-            process.exit(1);
-            break;
+    try {
+        return findResources(basedir);
     }
+    catch (error) {
+        const {code, path: denied} = error as NodeJS.ErrnoException;
+        if (code !== "EPERM" && code !== "EACCES") throw error;
+        if (!denied || (denied !== basedir && !denied.startsWith(basedir + path.sep))) throw error;
+
+        console.log(`macOS denied access. Select ${basedir} in the folder picker to continue.`);
+        const {chooseFolder} = await import("./helpers/macaccess");
+        const selected = chooseFolder(basedir);
+        if (!selected) throw new Error("Folder selection cancelled. Injection stopped.");
+        if (path.resolve(selected) !== basedir) throw new Error(`Expected ${basedir}. Injection stopped.`);
+        return findResources(basedir);
+    }
+}
+
+function findResources(basedir: string) {
+    // Only the launcher metadata is read here. The app resources can be writable
+    // even when Discord's configuration directory is read-only.
+    if (!fs.statSync(basedir, {throwIfNoEntry: false})) throw new Error(`No ${release} install at ${basedir}`);
 
     const {distribution} = requireToml<{distribution: "app" | "phoenix";}>(path.join(basedir, "launcher_settings.toml"));
 
@@ -71,73 +67,106 @@ const resources = await (async function () {
 
     const {next} = requireToml<{next: string;}>(path.join(basedir, "install-state", "app.toml"));
 
-    // I think this works for when the app in /Applications is not yet a wrapper
     if (process.platform === "darwin") {
         const fp = path.join(basedir, `app-${next}`, `${release}.app`, "Contents", "Resources");
-        if (fs.existsSync(fp)) return fp;
-        return path.join("/Applications", `${release}.app`, "Contents", "Resources");
+        if (fs.statSync(fp, {throwIfNoEntry: false})) {
+            // Request access before renaming anything. Re-injection only writes inside app.
+            const app = path.join(fp, "app");
+            const installed = fs.existsSync(path.join(fp, "betterdiscord.app.asar")) || fs.existsSync(path.join(fp, "betterdiscord.app"));
+            fs.accessSync(installed && fs.existsSync(app) ? app : fp, fs.constants.W_OK);
+            return fp;
+        }
+        // Older macOS installs keep the Electron app directly in /Applications.
+        const legacy = path.join("/Applications", `${release}.app`, "Contents", "Resources");
+        if (["app.asar", "betterdiscord.app.asar", "betterdiscord.app", "app"].some(name => fs.existsSync(path.join(legacy, name)))) return legacy;
+        throw new Error(`No ${release} Electron app at ${fp}`);
     }
     return path.join(basedir, `app-${next}`, "resources");
-})();
+}
 
-doSanityChecks(bdPath);
-buildPackage(bdPath);
-console.log("");
+function inject(resources: string) {
+    doSanityChecks(bdPath, false);
+    buildPackage(bdPath);
+    console.log("");
 
-console.log(`Injecting into ${release}`);
-console.log(`    ✅ Found ${release} in ${resources}`);
+    console.log(`Injecting into ${release}`);
+    console.log(`    ✅ Found ${release} in ${resources}`);
 
-const asarDir = path.join(resources, "app");
+    const asarDir = path.join(resources, "app");
 
-let appName = "app.asar";
+    let appName = "app.asar";
 
-const renamedAppAsarExists = fs.existsSync(path.join(resources, "betterdiscord.app.asar"));
-if (renamedAppAsarExists || fs.existsSync(path.join(resources, "betterdiscord.app"))) {
-    // lazy fix for if app.asar does not exist but app folder does (Why? Better safe than sorry)
-    if (!renamedAppAsarExists) {
-        appName = "app";
+    const renamedAppAsarExists = fs.existsSync(path.join(resources, "betterdiscord.app.asar"));
+    if (renamedAppAsarExists || fs.existsSync(path.join(resources, "betterdiscord.app"))) {
+        // lazy fix for if app.asar does not exist but app folder does (Why? Better safe than sorry)
+        if (!renamedAppAsarExists) {
+            appName = "app";
+        }
+
+        console.log(`    ✅ ${appName} was previously renamed`);
+    }
+    else {
+        if (!fs.existsSync(path.join(resources, "app.asar"))) appName = "app";
+
+        console.log(`    ✅ Renaming ${appName} to betterdiscord.${appName}`);
+
+        fs.renameSync(path.join(resources, appName), path.join(resources, `betterdiscord.${appName}`));
     }
 
-    console.log(`    ✅ ${appName} was previously renamed`);
+    fs.mkdirSync(asarDir, {recursive: true});
+
+    const indexJs = path.join(asarDir, "index.js");
+
+    let requirePath: string;
+    if (process.env.WSL_DISTRO_NAME) {
+        copyFiles(bdPath, path.join(asarDir, "..", "..", "betterdiscord"));
+        requirePath = "../../betterdiscord";
+    }
+    else {
+        requirePath = bdPath;
+    }
+
+    // Replace the generated loader atomically, even if a previous build left it read-only.
+    const loader = `require(${JSON.stringify(requirePath)});\nmodule.exports = require("../betterdiscord.${appName}");\n`;
+    const temporary = path.join(asarDir, `index-${crypto.randomUUID()}.tmp`);
+    try {
+        fs.writeFileSync(temporary, loader, {flag: "wx"});
+        fs.renameSync(temporary, indexJs);
+    }
+    finally {
+        fs.rmSync(temporary, {force: true});
+    }
+
+    console.log("    ✅ Wrote index.js");
+
+    if (!fs.existsSync(path.join(asarDir, "package.json"))) {
+        fs.writeFileSync(path.join(asarDir, "package.json"), JSON.stringify({
+            main: "./index.js",
+            name: "discord"
+        }));
+
+        console.log("    ✅ Wrote package.json");
+    }
+
+    console.log("");
+
+    console.log(`Injection successful, please restart ${release}.`);
 }
-else {
-    if (!fs.existsSync(path.join(resources, "app.asar"))) appName = "app";
 
-    console.log(`    ✅ Renaming ${appName} to betterdiscord.${appName}`);
-
-    fs.renameSync(path.join(resources, appName), path.join(resources, `betterdiscord.${appName}`));
+try {
+    inject(await resolveResources());
 }
-
-fs.mkdirSync(asarDir, {recursive: true});
-
-const indexJs = path.join(asarDir, "index.js");
-
-let requirePath: string;
-if (process.env.WSL_DISTRO_NAME) {
-    copyFiles(bdPath, path.join(asarDir, "..", "..", "betterdiscord"));
-    requirePath = "../../betterdiscord";
+catch (error) {
+    const {code, message} = error as NodeJS.ErrnoException;
+    console.error(message);
+    if (code === "EROFS") {
+        console.error("The target is on a read-only filesystem. Use a writable Discord installation.");
+    }
+    else if (code === "EPERM" && process.platform === "darwin") {
+        console.error("macOS still denies access. Check the permissions for the path above and retry from Terminal.");
+    }
+    else if (code === "EACCES" || code === "EPERM") {
+        console.error("Check permissions on the path above. Bun needs to read the launcher settings and write to Discord’s app resources.");
+    }
+    process.exitCode = 1;
 }
-else {
-    requirePath = bdPath;
-}
-
-
-// __betterdiscord_inject_meta__ is used so the updater module can use the correct path
-fs.writeFileSync(indexJs, `
-require(${JSON.stringify(requirePath)});
-module.exports = require("../betterdiscord.app.asar");`);
-
-console.log("    ✅ Wrote index.js");
-
-if (!fs.existsSync(path.join(asarDir, "package.json"))) {
-    fs.writeFileSync(path.join(asarDir, "package.json"), JSON.stringify({
-        main: "./index.js",
-        name: "discord"
-    }));
-
-    console.log("    ✅ Wrote package.json");
-}
-
-console.log("");
-
-console.log(`Injection successful, please restart ${release}.`);

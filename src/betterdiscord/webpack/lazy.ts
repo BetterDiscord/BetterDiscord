@@ -124,7 +124,7 @@ export async function getLazy<T>(filter: Webpack.ModuleFilter, options: Webpack.
     const state = await queue.enqueue<T>(filter, options);
 
     if (state.state === "resolved" && typeof state.value !== "undefined") return state.value;
-    if (state.state === "aborted") {
+    if (state.state === "aborted" || abortSignal?.aborted) {
         if (fatal) throw makeException();
         return undefined;
     }
@@ -132,11 +132,13 @@ export async function getLazy<T>(filter: Webpack.ModuleFilter, options: Webpack.
     filter = wrapModuleFilter(filter);
 
     return new Promise((resolve, reject) => {
-        const cancel = () => void lazyListeners.delete(listener);
+        const cancel = () => {
+            lazyListeners.delete(listener);
+            abortSignal?.removeEventListener("abort", onAbort);
+        };
 
         const onAbort = () => {
             cancel();
-            abortSignal?.removeEventListener("abort", onAbort);
             if (fatal) reject(makeException());
             else resolve(undefined);
         };

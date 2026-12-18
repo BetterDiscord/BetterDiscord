@@ -5,6 +5,10 @@
     "types": "index.d.ts",
     "files": [
         "index.d.ts",
+        "esm-types.d.ts",
+        "modules.d.ts",
+        "polyfills.d.ts",
+        "polyfill-types.d.ts",
         "README.md",
         "LICENSE"
     ],

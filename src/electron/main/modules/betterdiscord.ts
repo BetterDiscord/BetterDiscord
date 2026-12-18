@@ -153,6 +153,7 @@ export default class BetterDiscord {
         process.env.DISCORD_APP_PATH = appPath;
         process.env.DISCORD_USER_DATA = electron.app.getPath("userData");
         process.env.BETTERDISCORD_DATA_PATH = bdFolder;
+        process.env.BETTERDISCORD_INSTALL_PATH = __dirname;
 
         let promise: Promise<string>;
         let isAwaiting = false;

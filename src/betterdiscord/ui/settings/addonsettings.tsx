@@ -23,7 +23,7 @@ export default function AddonSettingsPage({addonId}: {addonId: string;}) {
     const set = useContext(SettingsTitleContext);
     const snapshot = useStateFromStores(store, () => {
         const addon = store.addonList.find(entry => entry.id === addonId) as Plugin | undefined;
-        if (!addon) return null;
+        if (!addon || (store.prefix === "plugin" && addon.type === "module" && !store.isEnabled(addon.id))) return null;
         return {addon, instance: addon.instance};
     }, [addonId], sameSnapshot);
     const rootRef = useRef<HTMLDivElement>(null);

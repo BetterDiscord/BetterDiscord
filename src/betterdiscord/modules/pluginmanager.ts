@@ -7,6 +7,11 @@ import AddonManager from "./addonmanager";
 import {type Addon} from "@typed/addon";
 import {t} from "@common/i18n";
 import Events from "./emitter";
+import {detectModuleType, type ModuleType} from "./scan";
+import {createPluginInstance} from "./esmlifecycle";
+import {compileModule, evaluateModule, pluginSourceURL, type CompiledModule} from "./esmloader";
+import {createModuleRuntime} from "../api/esm";
+import {createElement} from "react";
 
 type PluginLoadPoint = "connection" | "idle";
 
@@ -19,11 +24,11 @@ export interface PluginInstance {
     /**
      * Runs when your plugin is enabled
      */
-    start(): void;
+    start(): void | Promise<void>;
     /**
      * Runs when your plugin is disabled
      */
-    stop(): void;
+    stop(): void | Promise<void>;
     /**
      * @returns A React functional (not exotic react components like memo) / class component or React Node or a DOM node or a string
      */
@@ -59,10 +64,31 @@ type PluginFactory = (meta: Addon) => PluginInstance;
 // Do not rename
 type PluginExport = PluginConstructor | PluginFactory;
 
+export interface EsmModuleExports {
+    /**
+     * Runs when your plugin is enabled
+     */
+    start?(): void | Promise<void>;
+    /**
+     * Runs when your plugin is disabled
+     */
+    stop?(): void | Promise<void>;
+    /**
+     * A React component shown as the plugin's settings panel
+     */
+    Settings?: React.ComponentType;
+
+    /**
+     * If present this will be used instead of base exports
+     */
+    default?: EsmModuleExports;
+}
+
 export interface Plugin extends Addon {
-    exports: PluginExport;
-    instance: PluginInstance;
+    exports?: PluginExport | EsmModuleExports;
+    instance?: PluginInstance;
     hasObserver: boolean;
+    type: ModuleType;
 }
 
 export interface PluginModule {
@@ -83,6 +109,26 @@ class PluginManager extends AddonManager<Plugin> {
     prefix = "plugin" as const;
     language = "javascript";
     order = 3;
+
+    // Reloading creates a new plugin record, so it cannot reuse stale code.
+    private readonly compiled = new WeakMap<Plugin, CompiledModule>();
+    private readonly pending = new Map<string, Promise<void>>();
+
+    override isPending(id: string) {
+        return this.pending.has(id);
+    }
+
+    private awaitModule(plugin: Plugin, task: Promise<void>, success: () => void, failure: (error: unknown) => void) {
+        const settle = (callback: () => void) => {
+            if (this.pending.get(plugin.id) !== task) return;
+            this.pending.delete(plugin.id);
+            if (this.addonList.includes(plugin)) callback();
+            else this.emitChange();
+        };
+        this.pending.set(plugin.id, task);
+        task.then(() => settle(success), error => settle(() => failure(error)));
+        this.emitChange();
+    }
 
     private observerRef = -1;
     private observer: MutationObserver | undefined;
@@ -117,7 +163,7 @@ class PluginManager extends AddonManager<Plugin> {
         if (point === "idle") this.finishInit();
     }
 
-    initAddon(plugin: Plugin) {
+    commonjs(plugin: Plugin) {
         // Evaluate the plugin
         try {
             const module = {
@@ -125,7 +171,7 @@ class PluginManager extends AddonManager<Plugin> {
                 exports: {} as PluginExport
             } as PluginModule;
 
-            plugin.fileContent += normalizeExports + `\n//# sourceURL=betterdiscord://betterdiscord/plugins/${plugin.filename}`;
+            plugin.fileContent += normalizeExports + `\n//# sourceURL=${pluginSourceURL(plugin.filename)}`;
 
             // Wrap the plugin in a function and run it
             const wrappedPlugin = new Function("require", "module", "exports", "__filename", "__dirname", plugin.fileContent!); // eslint-disable-line no-new-func
@@ -142,10 +188,9 @@ class PluginManager extends AddonManager<Plugin> {
             return false;
         }
 
-        // Confirm the plugin has a name
-        if (!plugin.exports || !plugin.name) {
-            this.showAddonError(plugin, "Plugin had no exports or @name property", {
-                message: "Plugin had no exports or no @name property. @name property is required for all addons.",
+        if (!plugin.exports) {
+            this.showAddonError(plugin, "Plugin had no exports", {
+                message: "Plugin had no exports.",
                 stack: ""
             });
             return false;
@@ -160,7 +205,9 @@ class PluginManager extends AddonManager<Plugin> {
             return false;
         }
 
-        const {exports, ...meta} = Object.assign({}, plugin);
+        const {exports: _exports, ...meta} = Object.assign({}, plugin);
+
+        const exports = _exports as PluginExport;
 
         try {
             // Load the plugin instance
@@ -177,15 +224,6 @@ class PluginManager extends AddonManager<Plugin> {
 
             plugin.instance = instance;
 
-            // Confirm required fields are present
-            if (!plugin.name || !plugin.author || !plugin.description || !plugin.version) {
-                this.showAddonError(plugin, "Plugin is missing name, author, description, or version", {
-                    message: "Plugin must provide name, author, description, and version.",
-                    stack: ""
-                });
-                return false;
-            }
-
             return true;
         }
         catch (err) {
@@ -195,6 +233,63 @@ class PluginManager extends AddonManager<Plugin> {
             });
             return false;
         }
+    }
+
+    private compile(plugin: Plugin) {
+        try {
+            const source = pluginSourceURL(plugin.filename);
+            this.compiled.set(plugin, compileModule(plugin.fileContent!, source));
+            delete plugin.fileContent;
+        }
+        catch (err) {
+            this.showAddonError(plugin, t("Addons.compileError"), {
+                message: (err as Error).message,
+                stack: (err as Error).stack
+            });
+            return false;
+        }
+
+        return true;
+    }
+
+    private startModule(plugin: Plugin, compiled: CompiledModule) {
+        const runtime = createModuleRuntime(plugin);
+        try {
+            const connection = evaluateModule(compiled, runtime.modules);
+            const instance = createPluginInstance(connection.exports, runtime, connection.ready, Settings => createElement(Settings));
+            if (Config.isDevelopment) Object.defineProperty(plugin, "connection", {value: {...connection, runtime}, configurable: true});
+            plugin.exports = connection.exports;
+            plugin.instance = instance;
+        }
+        catch (error) {
+            const cleanup = runtime.stop();
+            if (cleanup) return cleanup.then(() => {throw error;});
+            throw error;
+        }
+        return plugin.instance.start();
+    }
+
+    private releaseModule(plugin: Plugin) {
+        if (plugin.type !== "module") return;
+        delete plugin.instance;
+        delete plugin.exports;
+        if (Config.isDevelopment) Reflect.deleteProperty(plugin, "connection");
+    }
+
+    initAddon(plugin: Plugin) {
+        if (!plugin.name || !plugin.author || !plugin.description || !plugin.version) {
+            this.showAddonError(plugin, "Plugin is missing name, author, description, or version", {
+                message: "Plugin must provide name, author, description, and version.",
+                stack: ""
+            });
+            return false;
+        }
+
+        if (plugin.type !== "module" && plugin.type !== "commonjs") {
+            plugin.type = detectModuleType(plugin.fileContent!);
+        }
+
+        return plugin.type === "module" ? this.compile(plugin) : this.commonjs(plugin);
     }
 
     /** A plugin that hasn't started yet has no instance, so its source text stands in for it. */
@@ -207,30 +302,58 @@ class PluginManager extends AddonManager<Plugin> {
         const plugin = this.resolveAddon(idOrAddon);
         if (!plugin) return false;
 
-        if (!plugin.instance) {
-            const loaded = this.loadAddon(plugin);
-            if (!loaded) return false;
+        const pending = this.pending.get(plugin.id);
+        if (pending) {
+            if (plugin.instance) return false;
+            // A reload may have replaced the addon while its previous instance is stopping.
+            const resume = () => {
+                if (this.addonList.includes(plugin) && this.state[plugin.id] && !plugin.instance) this.startAddon(plugin);
+            };
+            pending.then(resume, resume);
+            return true;
         }
+
+        if (!plugin.instance && !this.compiled.has(plugin) && !this.loadAddon(plugin)) return false;
+        if (plugin.type === "module" && plugin.instance) return false;
 
         try {
-            plugin.instance.start();
-
-            plugin.hasObserver = typeof plugin.instance.observer === "function";
+            const started = plugin.type === "module"
+                ? this.startModule(plugin, this.compiled.get(plugin)!)
+                : plugin.instance!.start();
+            if (plugin.type === "module" && started && typeof started.then === "function") {
+                this.awaitModule(plugin, started, () => this.finishStart(plugin), error => {
+                    this.failStart(plugin, error);
+                    this.saveState();
+                });
+                return true;
+            }
         }
         catch (err) {
-            // Disable the addon if it can't be started
-            this.state[plugin.id] = false;
-            this.trigger("disabled", plugin);
-            Toasts.warning(t("Addons.couldNotStart", {name: plugin.name, version: plugin.version}));
-            Logger.stacktrace(this.name, `${plugin.name} v${plugin.version} could not be started.`, err as Error);
-
-            this.showAddonError(plugin, t("Addons.methodError", {method: "start()"}), {
-                message: (err as Error).message,
-                stack: (err as Error).stack
-            });
-
-            return false;
+            return this.failStart(plugin, err);
         }
+
+        if (!plugin.instance) return false;
+        this.finishStart(plugin);
+        return true;
+    }
+
+    private failStart(plugin: Plugin, error: unknown) {
+        this.releaseModule(plugin);
+        const err = error instanceof Error ? error : new Error(String(error));
+        // Disable the addon if it can't be started
+        this.state[plugin.id] = false;
+        this.trigger("disabled", plugin);
+        Toasts.warning(t("Addons.couldNotStart", {name: plugin.name, version: plugin.version}));
+        Logger.stacktrace(this.name, `${plugin.name} v${plugin.version} could not be started.`, err);
+        this.showAddonError(plugin, t("Addons.methodError", {method: "start()"}), {
+            message: err.message,
+            stack: err.stack
+        });
+        return false;
+    }
+
+    private finishStart(plugin: Plugin) {
+        plugin.hasObserver = typeof plugin.instance?.observer === "function";
 
         if (plugin.hasObserver) {
             this.observerRef++;
@@ -248,8 +371,6 @@ class PluginManager extends AddonManager<Plugin> {
         this.trigger("started", plugin.id);
         if (this.hasInitialized) Toasts.success(t("Addons.enabled", {name: plugin.name, version: plugin.version}));
         else this.initialAddonsLoaded++;
-
-        return true;
     }
 
     stopAddon(idOrAddon: string | Plugin) {
@@ -265,26 +386,42 @@ class PluginManager extends AddonManager<Plugin> {
             }
         }
 
+        const instance = plugin.instance;
+        if (plugin.type === "module" && instance) {
+            this.pending.delete(plugin.id);
+            this.releaseModule(plugin);
+        }
         try {
-            plugin.instance?.stop();
+            const stopped = instance?.stop();
+            if (plugin.type === "module" && stopped && typeof stopped.then === "function") {
+                this.awaitModule(plugin, stopped, () => this.finishStop(plugin), error => this.failStop(plugin, error));
+                return true;
+            }
         }
-        catch (err) {
-            this.state[plugin.id] = false;
-            Toasts.warning(t("Addons.couldNotStop", {name: plugin.name, version: plugin.version}));
-            Logger.stacktrace(this.name, `${plugin.name} v${plugin.version} could not be stopped.`, err as Error);
-
-            this.showAddonError(plugin, t("Addons.methodError", {method: "stop()"}), {
-                message: (err as Error).message,
-                stack: (err as Error).stack
-            });
-
-            return false;
+        catch (error) {
+            return this.failStop(plugin, error);
         }
 
+        this.finishStop(plugin);
+        return true;
+    }
+
+    private failStop(plugin: Plugin, error: unknown) {
+        const err = error instanceof Error ? error : new Error(String(error));
+        this.state[plugin.id] = false;
+        this.emitChange();
+        Toasts.warning(t("Addons.couldNotStop", {name: plugin.name, version: plugin.version}));
+        Logger.stacktrace(this.name, `${plugin.name} v${plugin.version} could not be stopped.`, err);
+        this.showAddonError(plugin, t("Addons.methodError", {method: "stop()"}), {
+            message: err.message,
+            stack: err.stack
+        });
+        return false;
+    }
+
+    private finishStop(plugin: Plugin) {
         this.trigger("stopped", plugin.id);
         Toasts.error(t("Addons.disabled", {name: plugin.name, version: plugin.version}));
-
-        return true;
     }
 
     setupFunctions() {
