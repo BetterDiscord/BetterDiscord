@@ -31,6 +31,34 @@ describe("ESM loader", () => {
         expect(result.answer).toBe(42);
     });
 
+    test("awaits parenthesized operands even when they parse as calls in a script", async () => {
+        const source = `await (Promise.resolve());
+            export const answer = await /* comment */ (Promise.resolve(42));`;
+        const connection = evaluateModule(compileModule(source, "test.plugin.js"), modules);
+        expect(connection.ready).toBeDefined();
+        await connection.ready;
+        expect(connection.exports.answer).toBe(42);
+    });
+
+    test("recognizes for-await and await outside a concise arrow", async () => {
+        for (const source of [
+            "export let answer; for await (const n of [42]) { answer = n; }",
+            "export const answer = false ? async () => await (0) : await (42);"
+        ]) {
+            const connection = evaluateModule(compileModule(source, "test.plugin.js"), modules);
+            await connection.ready;
+            expect(connection.exports.answer).toBe(42);
+        }
+    });
+
+    test("nested await and property names keep module evaluation synchronous", () => {
+        const source = `const obj = {await() {}, async read() { await (0); }};
+            obj.await();
+            export const read = async () => await (42);
+            export async function start() { await (read()); }`;
+        expect(evaluateModule(compileModule(source, "test.plugin.js"), modules).ready).toBeUndefined();
+    });
+
     test("literal, computed and namespace imports share default and named exports", async () => {
         const result = run(`import * as ns from "fn";
             export {ns};
@@ -69,6 +97,16 @@ describe("plugin detection", () => {
         for (const prefix of ["if (check(x))", "while (flag)", "if (flag) {}"]) {
             expect(detectModuleType(`${prefix} /import.meta/.test(str); module.exports = {};`)).toBe("commonjs");
         }
+    });
+
+    test("regex after a function declaration stays opaque", () => {
+        for (const prefix of ["function helper() {}", "async function helper(x = fn()) {}", "function* gen() {}"]) {
+            expect(detectModuleType(`${prefix}\n/import.meta/.test(str); module.exports = {};`)).toBe("commonjs");
+        }
+    });
+
+    test("division after a function expression still exposes import.meta", () => {
+        expect(detectModuleType("const ratio = function helper() {} / import.meta.size / 2")).toBe("module");
     });
 
     test("division after calls still exposes import.meta", () => {

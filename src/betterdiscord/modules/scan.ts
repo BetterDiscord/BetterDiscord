@@ -137,6 +137,19 @@ function tokenize(code: string): Token[] {
     const braces: Array<"{" | "block" | "tpl"> = []; // "tpl" for `${`
     const parens: boolean[] = [];
     let statementEnd: Token | undefined;
+
+    // A declaration ends a statement, but a function expression can be followed by division.
+    const startsFunctionDeclaration = () => {
+        let i = tokens.length - 1;
+        if (tokens[i]?.type === "name" && tokens[i].value !== "function") i--; // name
+        if (tokens[i]?.value === "*") i--;
+        if (tokens[i]?.type !== "name" || tokens[i].value !== "function") return false;
+        if (tokens[i - 1]?.value === "async" && !tokens[i].nl) i--;
+        const before = tokens[i - 1];
+        return !before || before === statementEnd || [";", "{", "}", "export", "default"].includes(before.value)
+            || (tokens[i].nl && (before.type === "name" && !KEYWORDS_BEFORE_EXPR.has(before.value) || before.value === ")"));
+    };
+
     const n = code.length;
     let i = 0;
     let nl = false;
@@ -270,7 +283,8 @@ function tokenize(code: string): Token[] {
         const p = PUNCT.exec(code)![0]; // `[^]` always matches
         if (p === "(") {
             const prev = tokens.at(-1);
-            parens.push(prev?.type === "name" && CONTROL.has(prev.value) && ![".", "?."].includes(tokens.at(-2)?.value ?? ""));
+            const control = prev?.type === "name" && CONTROL.has(prev.value) && ![".", "?."].includes(tokens.at(-2)?.value ?? "");
+            parens.push(control || startsFunctionDeclaration());
         }
         push("punct", p, i, i + p.length);
         if (p === ")" && parens.pop()) statementEnd = tokens.at(-1);
@@ -303,7 +317,7 @@ interface Declaration {
 /** Scan JavaScript source for imports and exports in a single pass. */
 export function scanModule(code: string): ModuleScan {
     if (!code.includes("import") && !code.includes("export")) return {imports: [], exports: [], importMeta: []};
-    return scanTokens(code, tokenize(code));
+    return scanTokens(code, tokenize(code)).scan;
 }
 
 /** Offset where each line starts */
@@ -324,7 +338,7 @@ function findLine(starts: number[], pos: number): number {
     return lo;
 }
 
-function scanTokens(code: string, tokens: Token[]): ModuleScan {
+function scanTokens(code: string, tokens: Token[]) {
     const imports: ImportInfo[] = [];
     const exports: ExportInfo[] = [];
     const importMeta: ImportMetaInfo[] = [];
@@ -464,16 +478,40 @@ function scanTokens(code: string, tokens: Token[]): ModuleScan {
     };
 
     /** Index of the last token of the statement starting at tokens[k] (`;` or ASI) */
-    const statementEnd = (k: number): number => {
-        for (let m = k, d = 0; m < tokens.length; m++) {
+    const statementEnd = (k: number, conciseArrow = false): number => {
+        for (let m = k, d = 0, ternaries = 0; m < tokens.length; m++) {
             const t = tokens[m];
             if (d === 0 && m > k) {
-                if (isP(t, ";")) return m - 1;
+                if (isP(t, ";") || (conciseArrow && isP(t, ","))) return m - 1;
+                if (conciseArrow && isP(t, "?")) ternaries++;
+                if (conciseArrow && isP(t, ":") && ternaries-- === 0) return m - 1;
                 if (t.nl && endsExpr(tokens[m - 1]) && !continues(t)) return m - 1;
             }
             if ((d += delta(t)) < 0) return m - 1; // closed an enclosing block
         }
         return tokens.length - 1;
+    };
+
+    // Script parsing accepts e.g. await(x) as a call. Check module scope before
+    // compiling, skipping function bodies but keeping ordinary statement blocks.
+    const hasTopLevelAwait = () => {
+        for (let i = 0; i < tokens.length; i++) {
+            const t = tokens[i], prev = tokens[i - 1], next = tokens[i + 1];
+            if (isP(t, "=>")) {
+                i = isP(next, "{") ? matchForward(i + 1) : statementEnd(i + 1, true);
+                continue;
+            }
+            if (isP(t, "{") && isP(prev, ")")) {
+                const head = tokens[matchBackward(i - 1) - 1];
+                if (head?.type !== "name" || !CONTROL.has(head.value)) i = matchForward(i);
+                continue;
+            }
+            if (!isN(t, "await") || isP(prev, ".") || isP(prev, "?.") || isP(next, ":")) continue;
+            if (isN(prev, "for")) return true;
+            if (isP(next, "(") && isP(tokens[matchForward(i + 1) + 1], "{")) continue; // method named await
+            return true;
+        }
+        return false;
     };
 
     /** Index of the closing `}` of a function / class body */
@@ -729,7 +767,7 @@ function scanTokens(code: string, tokens: Token[]): ModuleScan {
         }
     }
 
-    return {imports, exports, importMeta};
+    return {scan: {imports, exports, importMeta}, hasTopLevelAwait};
 }
 
 export type ModuleType = "module" | "commonjs";
@@ -1053,10 +1091,11 @@ export function replaceSectionsWithMap(
     code: string,
     replacers: SectionReplacers,
     options: SourceMapOptions,
-): {code: string; map: SourceMap;} {
+): {code: string; map: SourceMap; hasTopLevelAwait: boolean;} {
     const tokens = tokenize(code);
-    const chunks = transform(code, scanTokens(code, tokens), replacers);
-    return {code: joinChunks(chunks), map: buildSourceMap(code, tokens, chunks, options)};
+    const {scan, hasTopLevelAwait} = scanTokens(code, tokens);
+    const chunks = transform(code, scan, replacers);
+    return {code: joinChunks(chunks), map: buildSourceMap(code, tokens, chunks, options), hasTopLevelAwait: code.includes("await") && hasTopLevelAwait()};
 }
 
 /**

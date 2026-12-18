@@ -17,12 +17,11 @@ export function compileModule(content: string, source: string): CompiledModule {
     const exports = `${connectionKey}.exports`;
     const meta = `${connectionKey}.meta`;
 
-    const {code, map} = replaceSectionsWithMap(content, {
+    const {code, map, hasTopLevelAwait} = replaceSectionsWithMap(content, {
         hoistImports: true,
         imports(imp, text) {
             if (imp.dynamic) {
                 // Resolve both literal and computed imports against the current instance.
-                // Keep an identifier after "await" so the sync compiler cannot parse it as await(...).
                 const args = text.slice("import".length);
                 return `${dynamic}${args}`;
             }
@@ -61,15 +60,9 @@ export function compileModule(content: string, source: string): CompiledModule {
     });
 
     const footer = `\n${inlineSourceMap(map)}\n//# sourceURL=${source}`;
-    try {
-        return new Function(connectionKey, "require", `"use strict"; {\n${code}\n}${footer}`) as CompiledModule; // eslint-disable-line no-new-func
-    }
-    catch (error) {
-        // Only retry compilation. Executing the body twice would duplicate side effects.
-        if (!(error instanceof SyntaxError) || !/\bawait\b/.test(code)) throw error;
-        // Keep the first line of plugin code at the same source-map offset.
-        return new Function(connectionKey, "require", `"use strict"; return (async () => {\n${code}\n})();${footer}`) as CompiledModule; // eslint-disable-line no-new-func
-    }
+    // Both wrappers keep the first line of plugin code at the same source-map offset.
+    const body = hasTopLevelAwait ? `return (async () => {\n${code}\n})();` : `{\n${code}\n}`;
+    return new Function(connectionKey, "require", `"use strict"; ${body}${footer}`) as CompiledModule; // eslint-disable-line no-new-func
 }
 
 export function evaluateModule(wrapped: CompiledModule, modules: Map<string, unknown>) {
