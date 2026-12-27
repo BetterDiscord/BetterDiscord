@@ -27,6 +27,7 @@ import CommandManager from "./commandmanager";
 import InstallCSS from "@ui/customcss/mdinstallcss";
 import {allModulesLoaded, getStore, Stores} from "@webpack";
 import Patcher from "./patcher";
+import {patchReactReconciler} from "./reactpatcher";
 import {initNotificationUI} from "@ui/notifications";
 
 export default new class Core {
@@ -40,6 +41,7 @@ export default new class Core {
         if (this.hasStarted) return;
         this.hasStarted = true;
 
+        patchReactReconciler();
         this.trustBetterDiscordProtocol();
 
         // Load css early

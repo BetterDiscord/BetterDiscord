@@ -46,7 +46,7 @@ const map = new WeakMap<FunctionType, WeakMap<FunctionType, FunctionType>>();
 const originals = new WeakMap<FunctionType, FunctionType>();
 
 const TEST_PLUGIN_REGEX = /betterdiscord:\/\/plugins\/(.*?\.plugin\.js)/;
-const BD_PATCHER_KEY = "betterdiscord.patcher";
+export const BD_PATCHER_KEY = Symbol.for("betterdiscord.patcher");
 
 function createReplacer<T extends FunctionType>(fn: T, apply: (target: T, thisArg: FunctionThisParameterType<T>, argsArray: FunctionParameters<T>) => FunctionReturnType<T>, hook?: Hook<T>) {
     const replacer = new Proxy(fn, {
@@ -54,7 +54,7 @@ function createReplacer<T extends FunctionType>(fn: T, apply: (target: T, thisAr
             return apply(target, thisArg, argsArray as FunctionParameters<T>);
         },
         get(target, p, receiver) {
-            if (typeof hook === "object" && p === Symbol.for(BD_PATCHER_KEY)) {
+            if (typeof hook === "object" && p === BD_PATCHER_KEY) {
                 return hook;
             }
 
@@ -96,8 +96,7 @@ function createReplacer<T extends FunctionType>(fn: T, apply: (target: T, thisAr
             }
 
             return $value;
-        },
-        [Symbol.for(BD_PATCHER_KEY)]: hook
+        }
     });
 
     originals.set(replacer, fn);
@@ -113,7 +112,6 @@ export interface Patch<T extends PatchType = PatchType, F extends FunctionType =
     readonly callerName: string;
     readonly caller: string;
     readonly pluginSource: string | null;
-    readonly unpatch: Undo;
     readonly undo: Undo;
     readonly callback: T extends "before" ? BeforeCallback<F> : T extends "instead" ? InsteadCallback<F> : AfterCallback<F>;
     readonly options: Required<Options>;
@@ -124,6 +122,8 @@ interface Hook<T extends FunctionType> {
     readonly instead: Array<Patch<"instead", T>>;
     readonly after: Array<Patch<"after", T>>;
     readonly callers: Record<string, Patch[]>;
+    instance: symbol;
+    lastInvocation?: symbol;
 }
 
 const hooks = new WeakMap<FunctionType, Hook<FunctionType>>();
@@ -161,10 +161,13 @@ function createHook<
             }
 
             return callers;
-        }
+        },
+        instance: Symbol()
     };
 
     const replacer = module[key] = createReplacer(original, (target, thisArg, argsArray) => {
+        // A once patch can change the instance before React finishes resolving a lazy or memo component.
+        hook.lastInvocation = hook.instance;
         for (const patch of hook.before.slice()) {
             try {
                 patch.callback(thisArg, argsArray);
@@ -276,7 +279,6 @@ class BasePatcher {
             caller: callerName,
             pluginSource: new Error().stack?.match(TEST_PLUGIN_REGEX)?.[1] || null,
             type,
-            get unpatch() {return this.undo;},
             undo: () => {
                 if (patches[callerName]) {
                     const index = patches[callerName].indexOf(patch as unknown as Patch);
@@ -295,12 +297,16 @@ class BasePatcher {
                 hook[type].splice(index, 1);
                 patchesByFunction.get(hook.original)?.delete(patch);
                 patchesByFunction.get(proxy)?.delete(patch);
+
+                hook.instance = Symbol();
             }
         };
 
         if (!adaptedOptions.detached) {
             (patches[callerName] ??= []).push(patch as unknown as Patch);
         }
+
+        hook.instance = Symbol();
 
         indexPatch(hook.original, patch);
         indexPatch(proxy, patch);

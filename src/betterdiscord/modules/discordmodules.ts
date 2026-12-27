@@ -20,6 +20,8 @@ interface Modules {
     ReactConciler: {
         stack: React.ComponentType<{children: React.ReactNode;}>;
         errorStack: (e: string) => string;
+        beginWork?: (current: Fiber | null, work: Fiber, lanes: number) => Fiber | null;
+        createFiberFromTypeAndProps?: (type: unknown, key: string | null, props: unknown, owner: Fiber | null, mode: number, lanes: number) => Fiber;
         enqueueConcurrentRenderForLane?: (fiber: Fiber, lane: number) => object | null;
         scheduleUpdateOnFiber?: (root: object, fiber: Fiber, lane: number) => void;
     }
@@ -82,6 +84,8 @@ const SyncModules = getBulkKeyed<Modules>({
         map: {
             stack: Filters.byStrings("value:", ".set"),
             errorStack: Filters.byStrings("react.dev/errors/"),
+            beginWork: Filters.byStrings(".memoizedProps", ".pendingProps", ".elementType", ".lanes", "131072"),
+            createFiberFromTypeAndProps: Filters.byStrings(".elementType", ".$$typeof", ".lanes", "(130,"),
             enqueueConcurrentRenderForLane: Filters.byRegex(/\((\w+),(\w+)\)\{return \w+\(\1,null,null,\2\),\w+\(\1\)\}$/),
             scheduleUpdateOnFiber: Filters.byStrings(".cancelPendingCommit)&&(")
         },
