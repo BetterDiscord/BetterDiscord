@@ -177,7 +177,7 @@ export default new class Editor {
             });
 
             amdLoader(["vs/platform/clipboard/browser/clipboardService"], ({BrowserClipboardService}: {BrowserClipboardService: BrowserClipboardServiceType;}) => {
-                Patcher.instead("monaco-editor", BrowserClipboardService.prototype, "readText", (that: any, [type]: [type?: string], original: (t?: string) => void) => {
+                Patcher.instead("monaco-editor", BrowserClipboardService.prototype, "readText", (that, [type], original) => {
                     if (type) {
                         return original.call(that, type);
                     }

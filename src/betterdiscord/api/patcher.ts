@@ -1,11 +1,9 @@
 import Logger from "@common/logger";
 
-import {default as MainPatcher, type AfterCallback, type BeforeCallback, type InsteadCallback} from "@modules/patcher";
-import type {StringKeys} from "@typed/util";
-
-type AsBeforeCallback<M extends object, K extends StringKeys<M>> = M[K] extends (...a: any[]) => any ? BeforeCallback<M[K]> : never;
-type AsAfterCallback<M extends object, K extends StringKeys<M>> = M[K] extends (...a: any[]) => any ? AfterCallback<M[K]> : never;
-type AsInsteadCallback<M extends object, K extends StringKeys<M>> = M[K] extends (...a: any[]) => any ? InsteadCallback<M[K]> : never;
+import MainPatcher, {
+    type AfterCallback, type BeforeCallback, type InsteadCallback,
+    type FunctionType, type KeysMatching, type Options
+} from "@modules/patcher";
 
 function isModuleInvalid(moduleToPatch: any): boolean {
     return typeof moduleToPatch !== "object" && typeof moduleToPatch !== "function" && moduleToPatch !== null;
@@ -27,15 +25,20 @@ class Patcher {
      * @param moduleToPatch Object with the function to be patched. Can also be an object's prototype.
      * @param functionName Name of the function to be patched
      * @param callback Function to run before the original method. The function is given the `this` context and the `arguments` of the original function.
+     * @param options Optional settings for this patch.
      * @returns Function that cancels the original patch
      */
-    before<M extends object, K extends StringKeys<M>>(caller: string, moduleToPatch: M, functionName: K, callback: AsBeforeCallback<M, K>) {
+    before<
+        M extends Record<PropertyKey, any>,
+        K extends KeysMatching<M, F> & string,
+        F extends boolean = true
+    >(caller: string, moduleToPatch: M, functionName: K, callback: BeforeCallback<NonNullable<M[K]>>, options?: Options<F>) {
         if (typeof callback !== "function") throw new Error("4th parameter should be function");
         if (typeof functionName !== "string") throw new Error("3rd parameter should be function name");
         if (isModuleInvalid(moduleToPatch)) throw new Error("2nd parameter should be module");
         if (typeof caller !== "string") throw new Error("1st parameter should be string");
 
-        return MainPatcher.pushChildPatch(caller, moduleToPatch, functionName, callback, {type: "before"});
+        return MainPatcher.before(caller, moduleToPatch, functionName, callback, options);
     }
 
     /**
@@ -45,16 +48,21 @@ class Patcher {
      * @param caller Name of the caller of the patch function
      * @param moduleToPatch Object with the function to be patched. Can also be an object's prototype.
      * @param functionName Name of the function to be patched
-     * @param callback Function to run before the original method. The function is given the `this` context, `arguments` of the original function, and also the original function.
+     * @param callback Function to run instead of the original method. The function is given the `this` context, `arguments` of the original function, and also the original function.
+     * @param options Optional settings for this patch.
      * @returns Function that cancels the original patch
      */
-    instead<M extends object, K extends StringKeys<M>>(caller: string, moduleToPatch: M, functionName: K, callback: AsInsteadCallback<M, K>) {
+    instead<
+        M extends Record<PropertyKey, any>,
+        K extends KeysMatching<M, F> & string,
+        F extends boolean = true
+    >(caller: string, moduleToPatch: M, functionName: K, callback: InsteadCallback<NonNullable<M[K]>>, options?: Options<F>) {
         if (typeof callback !== "function") throw new Error("4th parameter should be function");
         if (typeof functionName !== "string") throw new Error("3rd parameter should be function name");
         if (isModuleInvalid(moduleToPatch)) throw new Error("2nd parameter should be module");
         if (typeof caller !== "string") throw new Error("1st parameter should be string");
 
-        return MainPatcher.pushChildPatch(caller, moduleToPatch, functionName, callback, {type: "instead"});
+        return MainPatcher.instead(caller, moduleToPatch, functionName, callback, options);
     }
 
     /**
@@ -65,15 +73,25 @@ class Patcher {
      * @param moduleToPatch Object with the function to be patched. Can also be an object's prototype.
      * @param functionName Name of the function to be patched
      * @param callback Function to run after the original method. The function is given the `this` context, the `arguments` of the original function, and the `return` value of the original function.
+     * @param options Optional settings for this patch.
      * @returns Function that cancels the original patch
      */
-    after<M extends object, K extends StringKeys<M>>(caller: string, moduleToPatch: M, functionName: K, callback: AsAfterCallback<M, K>) {
+    after<
+        M extends Record<PropertyKey, any>,
+        K extends KeysMatching<M, F> & string,
+        F extends boolean = true
+    >(caller: string, moduleToPatch: M, functionName: K, callback: AfterCallback<NonNullable<M[K]>>, options?: Options<F>) {
         if (typeof callback !== "function") throw new Error("4th parameter should be function");
         if (typeof functionName !== "string") throw new Error("3rd parameter should be function name");
         if (isModuleInvalid(moduleToPatch)) throw new Error("2nd parameter should be module");
         if (typeof caller !== "string") throw new Error("1st parameter should be string");
 
-        return MainPatcher.pushChildPatch(caller, moduleToPatch, functionName, callback, {type: "after"});
+        return MainPatcher.after(caller, moduleToPatch, functionName, callback, options);
+    }
+
+    /** Returns the original function behind a patch, or the function itself if unpatched. */
+    getOriginal<T extends FunctionType>(fn: T): T {
+        return MainPatcher.getOriginal(fn);
     }
 
     /**
@@ -118,14 +136,19 @@ class BoundPatcher {
      * @param moduleToPatch Object with the function to be patched. Can also be an object's prototype.
      * @param functionName Name of the function to be patched
      * @param callback Function to run before the original method. The function is given the `this` context and the `arguments` of the original function.
+     * @param options Optional settings for this patch.
      * @returns Function that cancels the original patch
      */
-    before<M extends object, K extends StringKeys<M>>(moduleToPatch: M, functionName: K, callback: AsBeforeCallback<M, K>) {
+    before<
+        M extends Record<PropertyKey, any>,
+        K extends KeysMatching<M, F> & string,
+        F extends boolean = true
+    >(moduleToPatch: M, functionName: K, callback: BeforeCallback<NonNullable<M[K]>>, options?: Options<F>) {
         if (typeof callback !== "function") throw new Error("3rd parameter should be function");
         if (typeof functionName !== "string") throw new Error("2nd parameter should be function name");
         if (isModuleInvalid(moduleToPatch)) throw new Error("1st parameter should be module");
 
-        return MainPatcher.pushChildPatch(this.#callerName, moduleToPatch, functionName, callback, {type: "before"});
+        return MainPatcher.before(this.#callerName, moduleToPatch, functionName, callback, options);
     }
 
     /**
@@ -134,15 +157,20 @@ class BoundPatcher {
      *
      * @param moduleToPatch Object with the function to be patched. Can also be an object's prototype.
      * @param functionName Name of the function to be patched
-     * @param callback Function to run before the original method. The function is given the `this` context, `arguments` of the original function, and also the original function.
+     * @param callback Function to run instead of the original method. The function is given the `this` context, `arguments` of the original function, and also the original function.
+     * @param options Optional settings for this patch.
      * @returns Function that cancels the original patch
      */
-    instead<M extends object, K extends StringKeys<M>>(moduleToPatch: M, functionName: K, callback: AsInsteadCallback<M, K>) {
+    instead<
+        M extends Record<PropertyKey, any>,
+        K extends KeysMatching<M, F> & string,
+        F extends boolean = true
+    >(moduleToPatch: M, functionName: K, callback: InsteadCallback<NonNullable<M[K]>>, options?: Options<F>) {
         if (typeof callback !== "function") throw new Error("3rd parameter should be function");
         if (typeof functionName !== "string") throw new Error("2nd parameter should be function name");
         if (isModuleInvalid(moduleToPatch)) throw new Error("1st parameter should be module");
 
-        return MainPatcher.pushChildPatch(this.#callerName, moduleToPatch, functionName, callback, {type: "instead"});
+        return MainPatcher.instead(this.#callerName, moduleToPatch, functionName, callback, options);
     }
 
     /**
@@ -152,14 +180,24 @@ class BoundPatcher {
      * @param moduleToPatch Object with the function to be patched. Can also be an object's prototype.
      * @param functionName Name of the function to be patched
      * @param callback Function to run after the original method. The function is given the `this` context, the `arguments` of the original function, and the `return` value of the original function.
+     * @param options Optional settings for this patch.
      * @returns Function that cancels the original patch
      */
-    after<M extends object, K extends StringKeys<M>>(moduleToPatch: M, functionName: K, callback: AsAfterCallback<M, K>) {
+    after<
+        M extends Record<PropertyKey, any>,
+        K extends KeysMatching<M, F> & string,
+        F extends boolean = true
+    >(moduleToPatch: M, functionName: K, callback: AfterCallback<NonNullable<M[K]>>, options?: Options<F>) {
         if (typeof callback !== "function") throw new Error("3rd parameter should be function");
         if (typeof functionName !== "string") throw new Error("2nd parameter should be function name");
         if (isModuleInvalid(moduleToPatch)) throw new Error("1st parameter should be module");
 
-        return MainPatcher.pushChildPatch(this.#callerName, moduleToPatch, functionName, callback, {type: "after"});
+        return MainPatcher.after(this.#callerName, moduleToPatch, functionName, callback, options);
+    }
+
+    /** Returns the original function behind a patch, or the function itself if unpatched. */
+    getOriginal<T extends FunctionType>(fn: T): T {
+        return MainPatcher.getOriginal(fn);
     }
 
     /**

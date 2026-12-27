@@ -3,7 +3,7 @@ import Logger from "@common/logger";
 
 import Events from "@modules/emitter";
 import Settings from "@stores/settings";
-import Patcher from "@modules/patcher";
+import Patcher, {type InsteadCallback, type KeysMatching} from "@modules/patcher";
 import CommandManager, {type Command} from "@modules/commandmanager";
 import Store from "@stores/base";
 
@@ -106,8 +106,8 @@ export default class BuiltinModule extends Store {
         return Patcher.before(this.name, object, func as keyof typeof object, callback);
     }
 
-    instead(object: object, func: string, callback: (t: object, a: any[], o: () => void) => void) {
-        return Patcher.instead(this.name, object, func as keyof typeof object, callback);
+    instead<M extends Record<PropertyKey, any>, K extends KeysMatching<M>>(object: M, func: K, callback: InsteadCallback<M[K]>) {
+        return Patcher.instead(this.name, object, func, callback);
     }
 
     after(object: object | undefined, func: string, callback: (t: object, a: any[], r: any) => void) {

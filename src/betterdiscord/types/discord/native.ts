@@ -32,7 +32,7 @@ export interface DiscordNativeAPI {
         copyImage(b: Uint8Array): void;
         cut(): void;
         paste(): void;
-        read(): void;
+        read(): string;
     };
     ipc: unknown;
     gpuSettings: unknown;

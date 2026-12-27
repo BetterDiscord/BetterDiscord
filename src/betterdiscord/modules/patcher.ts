@@ -1,303 +1,389 @@
-/**
- * Patcher that can patch other functions allowing you to run code before, after or
- * instead of the original function. Can also alter arguments and return values.
- */
-
 import Logger from "@common/logger";
 
-import DiscordModules from "./discordmodules";
-import {getByKeys} from "@webpack";
-import type {StringKeys} from "@typed/util";
+export type KeysMatching<T, ForcePatch extends boolean = true> = ForcePatch extends true ? {
+    [K in keyof T]-?: NonNullable<T[K]> extends FunctionType ? K : never
+}[keyof T] : {
+    [K in keyof T]-?: T[K] extends FunctionType ? K : never
+}[keyof T];
 
-export interface GenericPatch {
-    name: string;
-    module: object;
-    functionName: string;
-    originalFunction: (...a: any[]) => any;
-    proxyFunction?: any;
-    revert: () => void;
-    counter: number;
-    children: GenericChildPatch[];
-}
+export type FunctionType = ((this: any, ...args: any) => any) | ((...args: any) => any);
+type FunctionReturnType<T extends FunctionType> = T extends (this: any, ...args: any) => infer P ? P : never;
+type FunctionParameters<T extends FunctionType> = T extends (this: any, ...args: infer P) => any ? P : T extends (...args: infer P) => any ? P : never;
+type FunctionThisParameterType<T extends FunctionType> = T extends (this: infer P, ...args: any) => any ? P : never;
 
-export interface Patch<M extends object, K extends StringKeys<M>> extends GenericPatch {
-    module: M;
-    functionName: K;
-    originalFunction: M[K] extends (...a: any[]) => any ? M[K] : never;
-}
-
-const TEST_PLUGIN_REGEX = /betterdiscord:\/\/plugins\/(.*?\.plugin\.js)/;
-
-export interface GenericChildPatch {
-    caller: string;
-    pluginSource: string | null;
-    type: "before" | "instead" | "after";
-    id: number;
-    callback: (...a: any[]) => any;
-    unpatch: () => void;
-}
-
-export type BeforeCallback<F extends (...a: any[]) => any = (...a: any[]) => any> = (thisObject: ThisType<F>, args: Parameters<F>) => void;
-export type InsteadCallback<F extends (...a: any[]) => any = (...a: any[]) => any> = (thisObject: ThisType<F>, args: Parameters<F>, originalFunction: F) => any;
-export type AfterCallback<F extends (...a: any[]) => any = (...a: any[]) => any> = (thisObject: ThisType<F>, args: Parameters<F>, returnValue: ReturnType<F>) => any;
-export type PatchCallback<F extends (...a: any[]) => any = (...a: any[]) => any> = BeforeCallback<F> | InsteadCallback<F> | AfterCallback<F>;
-
-export interface PatchOptions {
-    /**
-     * A meaningful name for the class/object provided in the `what` param for logging purposes.
-     * By default, this function will be determined automatically.
-     */
+export interface Options<ForcePatch extends boolean = boolean> {
+    /** Remove the patch after its first invocation. */
+    once?: boolean;
+    /** Supply a no-op for a missing function. Defaults to true. */
+    forcePatch?: ForcePatch;
+    /** Name to use in error logs. */
     displayName?: string;
-    /** Set to `true` to patch even if the function doesnt exist. (Adds noop function in place). Defaults to true. */
-    forcePatch?: boolean;
-    /** The type of patch */
-    type?: "before" | "instead" | "after";
+    /** Higher priorities run first. Defaults to zero. */
+    priority?: number;
+    /** Exclude this patch from caller lookup and unpatchAll. */
+    detached?: boolean;
 }
 
-export default class Patcher {
-
-    private static _patches: GenericPatch[] = [];
-    static get patches() {return this._patches || (this._patches = []);}
-
-    /**
-     * Returns all the patches done by a specific caller
-     * @param name Name of the patch caller
-     */
-    static getPatchesByCaller(name: string) {
-        if (!name) return [];
-        const patches = [];
-        for (const patch of this.patches) {
-            for (const childPatch of patch.children) {
-                if (childPatch.caller === name) patches.push(childPatch);
-            }
-        }
-        return patches;
+function adaptOptions(options: Options | undefined | null, displayName: string): Required<Options> {
+    if (!options) {
+        options = {};
     }
 
-    /**
-     * Unpatches all patches passed, or when a string is passed unpatches all
-     * patches done by that specific caller.
-     * @param patches Either an array of patches to unpatch or a caller name
-     */
-    static unpatchAll(patches: string | GenericChildPatch[]) {
-        if (typeof patches === "string") patches = this.getPatchesByCaller(patches);
+    return {
+        once: typeof options.once === "boolean" ? options.once : false,
+        forcePatch: typeof options.forcePatch === "boolean" ? options.forcePatch : true,
+        displayName: typeof options.displayName === "string" ? options.displayName : displayName,
+        priority: typeof options.priority === "number" ? isNaN(options.priority) ? 0 : options.priority : 0,
+        detached: typeof options.detached === "boolean" ? options.detached : false
+    };
+}
 
-        for (const patch of patches) {
-            patch.unpatch();
-        }
-    }
+export type AfterCallback<F extends FunctionType> = (that: FunctionThisParameterType<F>, args: FunctionParameters<F>, result: FunctionReturnType<F>) => void | FunctionReturnType<F>;
+export type InsteadCallback<F extends FunctionType> = (that: FunctionThisParameterType<F>, args: FunctionParameters<F>, original: F) => FunctionReturnType<F>;
+export type BeforeCallback<F extends FunctionType> = (that: FunctionThisParameterType<F>, args: FunctionParameters<F>) => void;
 
-    static resolveModule<M>(module: object | ((...a: any) => any) | string[]): M | null {
-        if (!module || typeof (module) === "function" || (typeof (module) === "object" && !Array.isArray(module))) return module as M;
-        if (typeof module === "string") return DiscordModules[module];
-        if (Array.isArray(module)) return getByKeys(module) as M;
-        return null;
-    }
+const map = new WeakMap<FunctionType, WeakMap<FunctionType, FunctionType>>();
+const originals = new WeakMap<FunctionType, FunctionType>();
 
-    static makeOverride<M extends object, K extends StringKeys<M>>(patch: Patch<M, K>) {
-        return function BDPatcher(this: any, ...args: any[]) {
-            let returnValue: unknown;
+const TEST_PLUGIN_REGEX = /betterdiscord:\/\/betterdiscord\/plugins\/(.*?\.plugin\.js)(?::\d+:\d+)/;
+export const BD_PATCHER_KEY = Symbol.for("betterdiscord.patcher");
 
-            if (!patch.children || !patch.children.length) return patch.originalFunction.apply(this, args);
-            for (const superPatch of patch.children.filter(c => c.type === "before")) {
-                try {
-                    superPatch.callback(this, args);
-                }
-                catch (err) {
-                    Logger.err("Patcher", `Could not fire before callback of ${patch.functionName} for ${superPatch.caller}`, err);
-                }
+function createReplacer<T extends FunctionType>(fn: T, apply: (target: T, thisArg: FunctionThisParameterType<T>, argsArray: FunctionParameters<T>) => FunctionReturnType<T>, hook?: Hook<T>) {
+    const replacer = new Proxy(fn, {
+        apply(target, thisArg, argsArray) {
+            return apply(target, thisArg, argsArray as FunctionParameters<T>);
+        },
+        get(target, p, receiver) {
+            if (typeof hook === "object" && p === BD_PATCHER_KEY) {
+                return hook;
             }
 
-            const insteads = patch.children.filter(c => c.type === "instead");
-            if (!insteads.length) {returnValue = patch.originalFunction.apply(this, args);}
-            else {
-                const getPatch = (index: number) => {
-                    const insteadPatch = insteads[index];
-                    if (!insteadPatch) {
-                        return function (this: any, ...innerArgs: any[]) {
-                            if (typeof returnValue === "undefined") return returnValue = patch.originalFunction.apply(this, innerArgs);
-                            return patch.originalFunction.apply(this, innerArgs);
-                        };
+            if (hook && p === "__originalFunction") return target;
+
+            const $value = Reflect.get(target, p, receiver);
+
+            if (typeof $value === "function") {
+                const value = $value as FunctionType;
+
+                let sub = map.get(target);
+                if (typeof sub === "undefined") {
+                    sub = new WeakMap();
+                    map.set(target, sub);
+                }
+
+                if (sub.has(value)) {
+                    return sub.get(value);
+                }
+
+                const childReplacer = createReplacer(value, (func, thisArg, argsArray) => {
+                    switch (func) {
+                        case Function.prototype.apply:
+                        case Function.prototype.call:
+                        case Function.prototype.bind:
+                            return Reflect.apply(func, thisArg, argsArray);
                     }
 
-                    return function (this: any, ...innerArgs: any[]) {
-                        try {
-                            const tempReturn = insteadPatch.callback(this, innerArgs, getPatch(index + 1));
-                            if (typeof (tempReturn) !== "undefined") returnValue = tempReturn;
-                        }
-                        catch (err) {
-                            Logger.err("Patcher", `Could not fire instead callback of ${patch.functionName} for ${insteadPatch.caller}`, err);
-                        }
+                    if (originals.get(thisArg)) {
+                        thisArg = originals.get(thisArg);
+                    }
 
-                        return returnValue;
-                    };
-                };
+                    return Reflect.apply(func, thisArg, argsArray);
+                });
 
-                getPatch(0).apply(this, args);
+                sub.set(value, childReplacer);
+
+                return childReplacer;
             }
 
-            for (const slavePatch of patch.children.filter(c => c.type === "after")) {
-                try {
-                    const tempReturn = slavePatch.callback(this, args, returnValue);
-                    if (typeof (tempReturn) !== "undefined") returnValue = tempReturn;
-                }
-                catch (err) {
-                    Logger.err("Patcher", `Could not fire after callback of ${patch.functionName} for ${slavePatch.caller}`, err);
+            return $value;
+        }
+    });
+
+    originals.set(replacer, fn);
+
+    return replacer;
+}
+
+type PatchType = "before" | "instead" | "after";
+type Undo = () => void;
+
+export interface Patch<T extends PatchType = PatchType, F extends FunctionType = FunctionType> {
+    readonly type: T;
+    readonly callerName: string;
+    readonly caller: string;
+    readonly pluginSource: string | null;
+    readonly undo: Undo;
+    readonly callback: T extends "before" ? BeforeCallback<F> : T extends "instead" ? InsteadCallback<F> : AfterCallback<F>;
+    readonly options: Required<Options>;
+}
+interface Hook<T extends FunctionType> {
+    readonly original: T;
+    readonly before: Array<Patch<"before", T>>;
+    readonly instead: Array<Patch<"instead", T>>;
+    readonly after: Array<Patch<"after", T>>;
+    readonly callers: Record<string, Patch[]>;
+    instance: symbol;
+    lastInvocation?: symbol;
+}
+
+// Reuse the symbol when a temporary patch is removed before a fiber renders.
+// Weak keys let removed registrations and their sequences be collected.
+interface PatchSequence {
+    instance: symbol;
+    next: WeakMap<object, PatchSequence>;
+}
+
+const sequences: PatchSequence = {instance: Symbol(), next: new WeakMap()};
+
+function refreshInstance<T extends FunctionType>(hook: Hook<T>) {
+    let sequence = sequences;
+    for (const key of [hook, ...hook.before, ...hook.instead, ...hook.after]) {
+        let child = sequence.next.get(key);
+        if (!child) {
+            child = {instance: Symbol(), next: new WeakMap()};
+            sequence.next.set(key, child);
+        }
+        sequence = child;
+    }
+    hook.instance = sequence.instance;
+}
+
+const hooks = new WeakMap<FunctionType, Hook<FunctionType>>();
+
+function createHook<
+    M extends Record<PropertyKey, any>,
+    K extends KeysMatching<M>,
+    T extends M[K]
+>(module: M, key: K, options: Required<Options>): Hook<T> | null {
+    if (!module) return null;
+
+    let original: T = module[key];
+    if (!original && options.forcePatch) {
+        original = (() => {}) as T;
+    }
+
+    if (!((original as any) instanceof Function)) return null;
+
+    if (hooks.has(original)) {
+        return hooks.get(original) as unknown as Hook<T>;
+    }
+
+    const hook: Hook<T> = {
+        before: [],
+        instead: [],
+        after: [],
+        original,
+        get callers() {
+            const callers: Record<string, Patch[]> = Object.create(null);
+
+            for (const type of ["before", "instead", "after"] as const) {
+                for (const patch of this[type]) {
+                    (callers[patch.callerName] ??= []).push(patch as Patch);
                 }
             }
-            return returnValue;
-        };
+
+            return callers;
+        },
+        instance: Symbol()
+    };
+
+    const replacer = module[key] = createReplacer(original, (target, thisArg, argsArray) => {
+        // A once patch can change the instance before React finishes resolving a lazy or memo component.
+        hook.lastInvocation = hook.instance;
+        for (const patch of hook.before.slice()) {
+            try {
+                patch.callback(thisArg, argsArray);
+            }
+            catch (err) {
+                Logger.err("Patcher", `Could not fire before callback ${patch.options.displayName} for ${patch.callerName}`, err);
+            }
+            finally {
+                if (patch.options.once) {
+                    patch.undo();
+                }
+            }
+        }
+
+        let returnValue: FunctionReturnType<T>;
+
+        if (hook.instead.length) {
+            const insteadPatches: Array<(this: FunctionThisParameterType<T>, ...args: FunctionParameters<T>) => FunctionReturnType<T>> = [];
+
+            for (let index = 0; index < hook.instead.length; index++) {
+                const patch = hook.instead[index];
+
+                insteadPatches.push(function (this: FunctionThisParameterType<T>, ...args: FunctionParameters<T>): FunctionReturnType<T> {
+                    try {
+                        const nextPatch = insteadPatches[index + 1];
+
+                        if (typeof nextPatch === "function") {
+                            return patch.callback(this, args, createReplacer(original, (_target, that, argsList) => nextPatch.apply(that, argsList)));
+                        }
+
+                        return patch.callback(this, args, createReplacer(original, (t, that = thisArg, argsList) => t.apply(that, argsList)));
+                    }
+                    catch (err) {
+                        Logger.err("Patcher", `Could not fire instead callback ${patch.options.displayName} for ${patch.callerName}`, err);
+                        return undefined as FunctionReturnType<T>;
+                    }
+                    finally {
+                        if (patch.options.once) {
+                            patch.undo();
+                        }
+                    }
+                });
+            }
+
+            returnValue = insteadPatches[0].apply(thisArg, argsArray);
+        }
+        else {
+            returnValue = Reflect.apply(target, thisArg, argsArray) as FunctionReturnType<T>;
+        }
+
+        for (const patch of hook.after.slice()) {
+            try {
+                const ret = patch.callback(thisArg, argsArray, returnValue);
+
+                if (typeof ret !== "undefined") {
+                    returnValue = ret;
+                }
+            }
+            catch (err) {
+                Logger.err("Patcher", `Could not fire after callback ${patch.options.displayName} for ${patch.callerName}`, err);
+            }
+            finally {
+                if (patch.options.once) {
+                    patch.undo();
+                }
+            }
+        }
+
+        return returnValue;
+    }, hook);
+
+    hooks.set(replacer, hook as unknown as Hook<FunctionType>);
+
+    return hook;
+}
+
+const patches: Record<string, Patch[]> = Object.create(null);
+
+// Recovery can encounter either the original component or its proxy.
+type RecoveryPatch = Pick<Patch, "caller" | "pluginSource">;
+const patchesByFunction = new WeakMap<object, Set<RecoveryPatch>>();
+
+function indexPatch(fn: FunctionType, patch: RecoveryPatch) {
+    let entries = patchesByFunction.get(fn);
+    if (!entries) {
+        entries = new Set();
+        patchesByFunction.set(fn, entries);
     }
+    entries.add(patch);
+}
 
-    static rePatch<M extends object, K extends StringKeys<M>>(patch: Patch<M, K>) {
-        const override = this.makeOverride(patch) as M[K];
-        patch.proxyFunction = override;
-        patch.module[patch.functionName] = override;
-    }
+class BasePatcher {
+    private addPatch<
+        T extends PatchType,
+        M extends Record<PropertyKey, any>,
+        K extends KeysMatching<M>
+    >(type: T, callerName: string, module: M, key: K, callback: T extends "before" ? BeforeCallback<M[K]> : T extends "instead" ? InsteadCallback<M[K]> : AfterCallback<M[K]>, options?: Options) {
+        const adaptedOptions = adaptOptions(options, module?.[key]?.name || "Anonymous");
 
-    static makePatch<M extends object, K extends StringKeys<M>>(module: M, functionName: K, name: string) {
-        const patch: Patch<M, K> = {
-            name,
-            module,
-            functionName,
-            originalFunction: module[functionName] as M[K] extends (...a: any[]) => any ? M[K] : never,
-            proxyFunction: undefined,
-            revert: () => { // Calling revert will destroy any patches added to the same module after this
-                patch.module[patch.functionName] = patch.originalFunction;
-                patch.proxyFunction = undefined;
-                patch.children = [];
-            },
-            counter: 0,
-            children: []
-        };
-        patch.proxyFunction = module[functionName] = this.makeOverride(patch) as M[K];
-        Object.assign(module[functionName] as any, patch.originalFunction);
-        (module[functionName] as any).__originalFunction = patch.originalFunction;
-        (module[functionName] as any).toString = () => patch.originalFunction.toString();
-        this.patches.push(patch);
-        return patch;
-    }
+        const hook = createHook(module, key, adaptedOptions);
+        if (!hook) return () => {};
 
-    /**
-     * This method patches onto another function, allowing your code to run beforehand.
-     * Using this, you are also able to modify the incoming arguments before the original method is run.
-     *
-     * @param caller Name of the caller of the patch function. Using this you can undo all patches with the same name using {@link module:Patcher.unpatchAll}. Use `""` if you don't care.
-     * @param moduleToPatch Object with the function to be patched. Can also patch an object's prototype.
-     * @param functionName Name of the method to be patched
-     * @param callback Function to run before the original method
-     * @param options Object used to pass additional options.
-     * @returns Function with no arguments and no return value that should be called to cancel (unpatch) this patch. You should save and run it when your plugin is stopped.
-     */
-    static before<M extends object, K extends StringKeys<M>>(
-        caller: string,
-        moduleToPatch: M,
-        functionName: K,
-        callback: M[K] extends (...a: any[]) => any ? BeforeCallback<M[K]> : never,
-        options: PatchOptions = {}
-    ) {
-        return this.pushChildPatch(caller, moduleToPatch, functionName, callback, Object.assign(options, {type: "before"}));
-    }
-
-    /**
-     * This method patches onto another function, allowing your code to run after.
-     * Using this, you are also able to modify the return value, using the return of your code instead.
-     *
-     * @param caller Name of the caller of the patch function. Using this you can undo all patches with the same name using {@link module:Patcher.unpatchAll}. Use `""` if you don't care.
-     * @param moduleToPatch Object with the function to be patched. Can also patch an object's prototype.
-     * @param functionName Name of the method to be patched
-     * @param callback Function to run instead of the original method
-     * @param options Object used to pass additional options.
-     * @returns Function with no arguments and no return value that should be called to cancel (unpatch) this patch. You should save and run it when your plugin is stopped.
-     */
-    static after<M extends object, K extends StringKeys<M>>(caller: string,
-        moduleToPatch: M,
-        functionName: K,
-        callback: M[K] extends (...a: any[]) => any ? AfterCallback<M[K]> : never,
-        options: PatchOptions = {}
-    ) {
-        return this.pushChildPatch(caller, moduleToPatch, functionName, callback, Object.assign(options, {type: "after"}));
-    }
-
-    /**
-     * This method patches onto another function, allowing your code to run instead.
-     * Using this, you are also able to modify the return value, using the return of your code instead.
-     *
-     * @param caller Name of the caller of the patch function. Using this you can undo all patches with the same name using {@link module:Patcher.unpatchAll}. Use `""` if you don't care.
-     * @param moduleToPatch Object with the function to be patched. Can also patch an object's prototype.
-     * @param functionName Name of the method to be patched
-     * @param callback Function to run after the original method
-     * @param options Object used to pass additional options.
-     * @returns Function with no arguments and no return value that should be called to cancel (unpatch) this patch. You should save and run it when your plugin is stopped.
-     */
-    static instead<M extends object, K extends StringKeys<M>>(
-        caller: string,
-        moduleToPatch: M,
-        functionName: K,
-        callback: M[K] extends (...a: any[]) => any ? InsteadCallback<M[K]> : never,
-        options: PatchOptions = {}
-    ) {
-        return this.pushChildPatch(caller, moduleToPatch, functionName, callback, Object.assign(options, {type: "instead"}));
-    }
-
-    /**
-     * This method patches onto another function, allowing your code to run before, instead or after the original function.
-     * Using this you are able to modify the incoming arguments before the original function is run as well as the return
-     * value before the original function actually returns.
-     *
-     * @param caller Name of the caller of the patch function. Using this you can undo all patches with the same name using {@link module:Patcher.unpatchAll}. Use `""` if you don't care.
-     * @param moduleToPatch Object with the function to be patched. Can also patch an object's prototype.
-     * @param functionName Name of the method to be patched
-     * @param callback Function to run after the original method
-     * @param options Object used to pass additional options.
-     * @returns Function with no arguments and no return value that should be called to cancel (unpatch) this patch. You should save and run it when your plugin is stopped.
-     */
-    static pushChildPatch<M extends object, K extends StringKeys<M>>(
-        caller: string,
-        moduleToPatch: M,
-        functionName: K,
-        callback: M[K] extends (...a: any[]) => any ? PatchCallback<M[K]> : never,
-        options: PatchOptions = {}
-    ) {
-        const {type = "after", forcePatch = true} = options;
-        const module = this.resolveModule<M>(moduleToPatch);
-        if (!module) return null;
-        if (!module[functionName] && forcePatch) module[functionName] = (function () {}) as M[K];
-        if (!(module[functionName] instanceof Function)) return null;
-
-        if (typeof moduleToPatch === "string") options.displayName = moduleToPatch;
-        const displayName = options.displayName || (module as any).displayName || (module as any).name || (module.constructor as any)?.displayName || module.constructor?.name || "anonymous";
-
-        const patchId = `${displayName}.${functionName}`;
-        const patch: Patch<M, K> = (this.patches.find(p => p.module == module && p.functionName == functionName) || this.makePatch(module, functionName, patchId)) as Patch<M, K>;
-        if (!patch.proxyFunction) this.rePatch<M, K>(patch);
-        const child: GenericChildPatch = {
-            caller,
+        const proxy = module[key];
+        const patch: Patch<T, M[K]> = {
+            callback,
+            options: adaptedOptions,
+            callerName,
+            caller: callerName,
             pluginSource: new Error().stack?.match(TEST_PLUGIN_REGEX)?.[1] || null,
             type,
-            id: patch.counter,
-            callback,
-            unpatch: () => {
-                const index = patch.children.findIndex(cpatch => cpatch.id === child.id && cpatch.type === type);
+            undo: () => {
+                if (patches[callerName]) {
+                    const index = patches[callerName].indexOf(patch as unknown as Patch);
 
-                if (index === -1) return;
-
-                patch.children.splice(index, 1);
-
-                if (patch.children.length <= 0) {
-                    const patchNum = this.patches.findIndex(p => p.module == module && p.functionName == functionName);
-                    if (patchNum < 0) return;
-                    this.patches[patchNum].revert();
-                    this.patches.splice(patchNum, 1);
+                    if (index !== -1) {
+                        patches[callerName]!.splice(index, 1);
+                    }
                 }
+
+                const index = hook[type].indexOf(patch as any);
+
+                if (index === -1) {
+                    return;
+                }
+
+                hook[type].splice(index, 1);
+                patchesByFunction.get(hook.original)?.delete(patch);
+                patchesByFunction.get(proxy)?.delete(patch);
+
+                refreshInstance(hook);
             }
         };
-        patch.children.push(child);
-        patch.counter++;
-        return child.unpatch;
+
+        if (!adaptedOptions.detached) {
+            (patches[callerName] ??= []).push(patch as unknown as Patch);
+        }
+
+        indexPatch(hook.original, patch);
+        indexPatch(proxy, patch);
+        hook[type].push(patch as any);
+
+        hook[type].sort((a, b) => {
+            if (b.options.priority > a.options.priority) return 1;
+            if (b.options.priority < a.options.priority) return -1;
+            return 0;
+        });
+
+        refreshInstance(hook);
+        return patch.undo;
     }
 
-    static getPatches(item: any) {
-        return this.patches.find(x => x.originalFunction === item || x.proxyFunction === item);
+    public before<
+        M extends Record<PropertyKey, any>,
+        K extends KeysMatching<M>
+    >(callerName: string, module: M, key: K, callback: BeforeCallback<M[K]>, options?: Options) {
+        return this.addPatch("before", callerName, module, key, callback, options);
+    }
+    public instead<
+        M extends Record<PropertyKey, any>,
+        K extends KeysMatching<M>
+    >(callerName: string, module: M, key: K, callback: InsteadCallback<M[K]>, options?: Options) {
+        return this.addPatch("instead", callerName, module, key, callback, options);
+    }
+    public after<
+        M extends Record<PropertyKey, any>,
+        K extends KeysMatching<M>
+    >(callerName: string, module: M, key: K, callback: AfterCallback<M[K]>, options?: Options) {
+        return this.addPatch("after", callerName, module, key, callback, options);
+    }
+
+    public unpatchAll(callerName: string) {
+        const $patches = patches[callerName];
+
+        if (!$patches) return;
+
+        while ($patches.length) {
+            $patches[0]!.undo();
+        }
+
+        delete patches[callerName];
+    }
+
+    public getPatchesByCaller(callerName: string) {
+        return patches[callerName]?.slice() || [];
+    }
+
+    public getPatches(item: object | null) {
+        const children = item && patchesByFunction.get(item);
+        if (children?.size) return {children: Array.from(children)};
+    }
+
+    public getOriginal<T extends FunctionType>(fn: T): T {
+        return (originals.get(fn) || fn) as T;
     }
 }
+
+export default new BasePatcher();
