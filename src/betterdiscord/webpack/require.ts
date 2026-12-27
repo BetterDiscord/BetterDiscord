@@ -33,6 +33,8 @@ function listenToModules(modules: Record<PropertyKey, RawModule>) {
 
         const runListeners: Webpack.RawModule = (module, exports, require) => {
             try {
+                if (!lazyListeners.size) return;
+
                 const listeners = [...lazyListeners];
                 for (let i = 0; i < listeners.length; i++) {
                     try {listeners[i](exports, module, module.id);}
@@ -49,7 +51,11 @@ function listenToModules(modules: Record<PropertyKey, RawModule>) {
             }
         };
 
-        const stringed = String(originalModule);
+        // Snapshot custom conversions before the module runs.
+        const custom = Object.getPrototypeOf(originalModule) !== Function.prototype
+            || Object.hasOwn(originalModule, "toString")
+            || Symbol.toPrimitive in originalModule;
+        let source = custom ? String(originalModule) : undefined;
 
         modules[moduleId] = Object.assign(((module, exports, require) => {
             try {
@@ -60,7 +66,7 @@ function listenToModules(modules: Record<PropertyKey, RawModule>) {
                 runListeners(module, exports, require);
             }
         }) as RawModule, originalModule, {
-            toString: () => stringed,
+            toString: () => source ??= Function.prototype.toString.call(originalModule),
             __BD__: {runListeners, originalModule}
         });
     }
