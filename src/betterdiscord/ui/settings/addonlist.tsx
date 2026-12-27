@@ -1,4 +1,4 @@
-import React, {useState, useCallback, useMemo} from "@modules/react";
+import React, {useState, useCallback, useMemo, type MouseEvent, type ReactNode} from "react";
 import {t} from "@common/i18n";
 import DiscordModules from "@modules/discordmodules";
 import ipc from "@modules/ipc";
@@ -13,16 +13,12 @@ import ErrorBoundary from "@ui/errorboundary";
 
 import NoResults from "@ui/blankslates/noresults";
 import EmptySlate from "@ui/blankslates/empty";
-import Web from "@data/web";
 import {buildDirectionOptions, makeBasicButton, getState, saveState, AddonHeader, addonContext} from "./addonshared";
-import Settings from "@stores/settings";
 import Text from "@ui/base/text";
 import {CheckIcon, ChevronRightIcon, FolderIcon, LayoutGridIcon, StoreIcon, StretchHorizontalIcon, XIcon} from "lucide-react";
 import {useStateFromStores} from "@ui/hooks";
-import {type Addon} from "@modules/addonmanager";
-import type AddonManager from "@modules/addonmanager"; // eslint-disable-line no-duplicate-imports
-import type {Plugin} from "@modules/pluginmanager";
-import type {ChangeEvent, MouseEvent, ReactNode} from "react";
+import {type Addon, type AddonType} from "@typed/addon";
+import type AddonManager from "@modules/addonmanager";
 
 
 
@@ -43,16 +39,12 @@ function openFolder(folder: string) {
     ipc.openPath(folder);
 }
 
-function Blankslate({type, folder}: {type: "plugin" | "theme"; folder: string;}) {
-    // TODO: doggy update context type as needed
-    const {toggleStore} = React.useContext(addonContext) as {title: string; toggleStore(): void;};
-    const storeEnabled = Settings.get("settings", "store", "bdAddonStore");
-    const message = t("Addons.blankSlateMessage", {link: Web.pages[`${type}s`], context: type}).toString();
-    const onClick = storeEnabled ? toggleStore : () => openFolder(folder);
-    const buttonKey = storeEnabled ? "Addons.openStore" : "Addons.openFolder";
-    return <EmptySlate title={t("Addons.blankSlateHeader", {context: type})} message={storeEnabled ? "" : message}>
-        <Button size={Button.Sizes.LARGE} onClick={onClick}>
-            {t(buttonKey, {context: type})}
+function Blankslate({type}: {type: AddonType;}) {
+    const {toggleStore} = React.useContext(addonContext);
+
+    return <EmptySlate title={t("Addons.blankSlateHeader", {context: type})}>
+        <Button size={Button.Sizes.LARGE} onClick={toggleStore}>
+            {t("Addons.openStore", {context: type})}
         </Button>
     </EmptySlate>;
 }
@@ -76,15 +68,7 @@ function confirmDelete(addon: Addon) {
     });
 }
 
-/**
- * @param {function} action
- * @param {string} type
- * @returns
- */
 function confirmEnable(action: () => void, type: string) {
-    /**
-     * @param {MouseEvent} event
-     */
     return function (event: MouseEvent) {
         if (event.shiftKey) return action();
         Modals.showConfirmationModal(t("Modals.confirmAction"), t("Addons.enableAllWarning", {context: type.toLocaleLowerCase()}), {
@@ -97,10 +81,7 @@ function confirmEnable(action: () => void, type: string) {
 }
 
 function StoreCard() {
-    // TODO: doggy update context type as needed
-    const {toggleStore, store} = React.useContext(addonContext) as {toggleStore(): void; store: AddonManager;};
-
-    if (!Settings.get("settings", "store", "bdAddonStore")) return;
+    const {toggleStore, store} = React.useContext(addonContext);
 
     return (
         <div
@@ -121,11 +102,6 @@ function StoreCard() {
     );
 }
 
-/**
- * @param {object} props
- * @param {import("@modules/addonmanager").default} props.store
- * @returns
- */
 export default function AddonList({store}: {store: AddonManager;}) {
     const [query, setQuery] = useState("");
     const [sort, setSort] = useState<ReturnType<typeof buildSortOptions>[number]["value"]>(getState.bind(null, store.prefix, "sort", "name"));
@@ -166,7 +142,7 @@ export default function AddonList({store}: {store: AddonManager;}) {
         setSort(value);
     }, [store.prefix]);
 
-    const search = useCallback((e: ChangeEvent<HTMLInputElement>) => setQuery(e.currentTarget.value.toLocaleLowerCase()), []);
+    const search = useCallback((value: string) => setQuery(value.toLocaleLowerCase()), []);
     const triggerEdit = useCallback((id: string) => store.editAddon?.(id), [store]);
     const triggerDelete = useCallback(async (id: string) => {
         const addon = addonList.find(a => a.id == id)!;
@@ -201,10 +177,9 @@ export default function AddonList({store}: {store: AddonManager;}) {
         }
 
         return sorted.map(addon => {
-            const hasSettings = (addon as Plugin).instance && typeof ((addon as Plugin).instance.getSettingsPanel) === "function";
-            const getSettings = hasSettings && (addon as Plugin).instance.getSettingsPanel!.bind((addon as Plugin).instance);
+            const hasSettings = store.hasSettings(addon);
             return <ErrorBoundary id={addon.id} name="AddonCard">
-                <AddonCard store={store} disabled={addon.partial} type={store.prefix as "plugin" | "theme"} editAddon={() => triggerEdit(addon.id)} deleteAddon={() => triggerDelete(addon.id)} key={addon.id} addon={addon} onChange={onChange} enabled={addonState[addon.id]} hasSettings={hasSettings} getSettingsPanel={getSettings ? getSettings : undefined} />
+                <AddonCard store={store} disabled={addon.partial} type={store.prefix as AddonType} editAddon={() => triggerEdit(addon.id)} deleteAddon={() => triggerDelete(addon.id)} key={addon.id} addon={addon} onChange={onChange} enabled={addonState[addon.id]} hasSettings={hasSettings} />
             </ErrorBoundary>;
         });
     }, [store, addonList, addonState, onChange, triggerDelete, triggerEdit, query, ascending, sort]);
@@ -215,7 +190,7 @@ export default function AddonList({store}: {store: AddonManager;}) {
 
     return [
         <AddonHeader count={renderedCards.length} searching={isSearching}>
-            <Search onChange={search} placeholder={`${t("Addons.search", {count: renderedCards.length, context: store.prefix})}...`} />
+            <Search value={query} onChange={search} placeholder={`${t("Addons.search", {count: renderedCards.length, context: store.prefix})}...`} />
         </AddonHeader>,
         <div className={"bd-controls bd-addon-controls"}>
             <div className="bd-controls-basic">
@@ -241,7 +216,7 @@ export default function AddonList({store}: {store: AddonManager;}) {
             </div>
         </div>,
         <StoreCard />,
-        !hasAddonsInstalled && <Blankslate type={store.prefix as "plugin" | "theme"} folder={store.addonFolder} />,
+        !hasAddonsInstalled && <Blankslate type={store.prefix as AddonType} />,
         isSearching && !hasResults && hasAddonsInstalled && <NoResults />,
         hasAddonsInstalled && <div key="addonList" className={"bd-addon-list" + (view == "grid" ? " bd-grid-view" : "")}>{renderedCards}</div>
     ];

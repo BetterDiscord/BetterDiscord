@@ -1,60 +1,103 @@
-import path from "path";
-import vm from "vm";
-
 import Logger from "@common/logger";
 
 import Config from "@stores/config";
 import Toasts from "@stores/toasts";
 
-import AddonError from "@structs/addonerror";
-
-import AddonManager, {type Addon} from "./addonmanager";
+import AddonManager from "./addonmanager";
+import {type Addon} from "@typed/addon";
 import {t} from "@common/i18n";
 import Events from "./emitter";
 
-import Modals from "@ui/modals";
+type PluginLoadPoint = "connection" | "idle";
 
+// Do not rename
+export interface PluginInstance {
+    /**
+     * Custom icon for slash commands
+     */
+    icon?: React.FunctionComponent | React.ComponentClass | string;
+    /**
+     * Runs when your plugin is enabled
+     */
+    start(): void;
+    /**
+     * Runs when your plugin is disabled
+     */
+    stop(): void;
+    /**
+     * @returns A React functional (not exotic react components like memo) / class component or React Node or a DOM node or a string
+     */
+    getSettingsPanel?(): React.ComponentClass | React.FunctionComponent | React.ReactNode | Element;
+    /** @deprecated Create your own [MutationObserver](https://developer.mozilla.org/en-US/docs/Web/API/MutationObserver) instead */
+    observer?(m: MutationRecord): void;
+    /** @deprecated Use the [Navigation: navigate event](https://developer.mozilla.org/en-US/docs/Web/API/Navigation/navigate_event) event instead */
+    onSwitch?(): void;
+}
+
+// Do not rename
+// Why does ts have no way to do classes properly without extending a real class?
+/**
+ * For both class and function (non arrow) exports
+ * @example
+ * const MyPlugin: BetterDiscord.PluginConstructor = class implements BetterDiscord.PluginInstance {
+ *      constructor(meta: BetterDiscord.Addon) {}
+ *      start() {}
+ *      stop() {}
+ * }
+ */
+type PluginConstructor = new (meta: Addon) => PluginInstance;
+// Do not rename
+/**
+ * Technically only arrows functions are treated as functions
+ * @example
+ * const MyPlugin: BetterDiscord.PluginFactory = (meta) => ({
+ *      start() {},
+ *      stop() {}
+ * });
+ */
+type PluginFactory = (meta: Addon) => PluginInstance;
+// Do not rename
+type PluginExport = PluginConstructor | PluginFactory;
 
 export interface Plugin extends Addon {
-    exports: any;
-    instance: {
-        load?(): void;
-        start(): void;
-        stop(): void;
-        observer?(m: MutationRecord): void;
-        getSettingsPanel?(): any;
-        onSwitch?(): void;
-    };
+    exports: PluginExport;
+    instance: PluginInstance;
+    hasObserver: boolean;
 }
 
-const normalizeExports = (name: string) => `
+export interface PluginModule {
+    exports: PluginExport;
+    filename: string;
+}
+
+const normalizeExports = `
 if (module.exports.default) {
     module.exports = module.exports.default;
-}
-if (typeof(module.exports) !== "function") {
-    module.exports = eval("${name}");
 }`;
 
-export default new class PluginManager extends AddonManager {
-    get name() {return "PluginManager";}
-    get extension() {return ".plugin.js";}
-    get duplicatePattern() {return /\.plugin\s?\([0-9]+\)\.js/;}
-    get addonFolder() {return Config.get("pluginsPath");}
-    get prefix() {return "plugin" as const;}
-    get language() {return "javascript";}
-    get order() {return 3;}
+class PluginManager extends AddonManager<Plugin> {
+    name = "PluginManager";
+    extension = ".plugin.js";
+    duplicatePattern = /\.plugin\s?\([0-9]+\)\.js/;
+    addonFolder = Config.get("pluginsPath");
+    prefix = "plugin" as const;
+    language = "javascript";
+    order = 3;
 
-    addonList: Plugin[] = [];
-    observer: MutationObserver;
+    private observerRef = -1;
+    private observer: MutationObserver | undefined;
+    private onObserverMutations: MutationCallback = (mutations) => {
+        // Possible speed increase
+        if (!this.addonList.length) return;
+
+        for (let i = 0, mlen = mutations.length; i < mlen; i++) {
+            this.onMutation(mutations[i]);
+        }
+    };
 
     constructor() {
         super();
         this.onSwitch = this.onSwitch.bind(this);
-        this.observer = new MutationObserver((mutations) => {
-            for (let i = 0, mlen = mutations.length; i < mlen; i++) {
-                this.onMutation(mutations[i]);
-            }
-        });
     }
 
     initialize() {
@@ -63,133 +106,189 @@ export default new class PluginManager extends AddonManager {
         return errors;
     }
 
-    /* Aliases */
-    updatePluginList() {return this.updateList();}
-    loadAllPlugins() {return this.loadAllAddons();}
+    startAddons(point: PluginLoadPoint) {
+        Logger.log("PluginManager", `Loading addons at point: ${point}`);
 
-    enablePlugin(idOrAddon: string | Plugin) {return this.enableAddon(idOrAddon);}
-    disablePlugin(idOrAddon: string | Plugin) {return this.disableAddon(idOrAddon);}
-    togglePlugin(id: string) {return this.toggleAddon(id);}
-
-    unloadPlugin(idOrFileOrAddon: string | Plugin) {return this.unloadAddon(idOrFileOrAddon);}
-    loadPlugin(filename: string) {return this.loadAddon(filename);}
-
-    loadAddon(filename: string, shouldCTE = true) {
-        const error = super.loadAddon(filename, shouldCTE);
-        if (error && shouldCTE) Modals.showAddonErrors({plugins: [error]});
-        return error;
-    }
-
-    reloadPlugin(idOrFileOrAddon: string | Plugin) {
-        const error = this.reloadAddon(idOrFileOrAddon);
-        if (error) Modals.showAddonErrors({plugins: [error]});
-        return typeof (idOrFileOrAddon) == "string" ? this.addonList.find(c => c.id == idOrFileOrAddon || c.filename == idOrFileOrAddon) : idOrFileOrAddon;
-    }
-
-    /* Overrides */
-    initializeAddon(addon: Plugin) {
-        if (!addon.exports || !addon.name) return new AddonError(addon.name || addon.filename, addon.filename, "Plugin had no exports or @name property", {message: "Plugin had no exports or no @name property. @name property is required for all addons.", stack: ""}, this.prefix);
-
-        try {
-            const isValid = typeof (addon.exports) === "function";
-            if (!isValid) return new AddonError(addon.name || addon.filename, addon.filename, "Plugin not a valid format.", {message: "Plugins should be either a function or a class", stack: ""}, this.prefix);
-
-            const PluginClass = addon.exports;
-            const meta = Object.assign({}, addon);
-            delete meta.exports;
-            const thePlugin = PluginClass.prototype ? new PluginClass(meta) : addon.exports(meta);
-            if (!thePlugin.start || !thePlugin.stop) return new AddonError(addon.name || addon.filename, addon.filename, "Missing start or stop function.", {message: "Plugins must have both a start and stop function.", stack: ""}, this.prefix);
-
-            addon.instance = thePlugin;
-            addon.name = thePlugin.getName ? thePlugin.getName() : addon.name;
-            addon.author = thePlugin.getAuthor ? thePlugin.getAuthor() : addon.author;
-            addon.description = thePlugin.getDescription ? thePlugin.getDescription() : addon.description;
-            addon.version = thePlugin.getVersion ? thePlugin.getVersion() : addon.version;
-            if (!addon.name || !addon.author || !addon.description || !addon.version) return new AddonError(addon.name || addon.filename, addon.filename, "Plugin is missing name, author, description, or version", {message: "Plugin must provide name, author, description, and version.", stack: ""}, this.prefix);
-            try {
-                if (typeof (addon.instance.load) == "function") addon.instance.load();
-            }
-            catch (error) {
-                this.state[addon.id] = false;
-                return new AddonError(addon.name, addon.filename, t("Addons.methodError", {method: "load()"}), {message: (error as Error).message, stack: (error as Error).stack}, this.prefix);
-            }
+        for (const addon of this.addonList) {
+            if (addon.runAt !== point || !(this.state[addon.id] || addon.filename === "0BDFDB.plugin.js")) continue;
+            this.startAddon(addon);
         }
-        catch (error) {
-            return new AddonError(addon.name, addon.filename, t("Addons.methodError", {method: "Plugin constructor()"}), {message: (error as Error).message, stack: (error as Error).stack}, this.prefix);
-        }
+
+        if (point === "idle") this.finishInit();
     }
 
-    requireAddon(filename: string) {
-        const addon = super.requireAddon(filename) as Plugin;
+    initAddon(plugin: Plugin) {
+        // Evaluate the plugin
         try {
-            const module = {filename, exports: {}};
-            // Test if the code is valid gracefully
-            vm.compileFunction(addon.fileContent!, ["require", "module", "exports", "__filename", "__dirname"], {filename: path.basename(filename)});
-            addon.fileContent += normalizeExports(addon.exports || addon.name);
-            addon.fileContent += `\n//# sourceURL=betterdiscord://plugins/${addon.filename}`;
-            const wrappedPlugin = new Function("require", "module", "exports", "__filename", "__dirname", addon.fileContent!); // eslint-disable-line no-new-func
+            const module = {
+                filename: plugin.filename,
+                exports: {} as PluginExport
+            } as PluginModule;
+
+            plugin.fileContent += normalizeExports + `\n//# sourceURL=betterdiscord://betterdiscord/plugins/${plugin.filename}`;
+
+            // Wrap the plugin in a function and run it
+            const wrappedPlugin = new Function("require", "module", "exports", "__filename", "__dirname", plugin.fileContent!); // eslint-disable-line no-new-func
             wrappedPlugin(window.require, module, module.exports, module.filename, this.addonFolder);
-            addon.exports = module.exports;
-            delete addon.fileContent;
-            return addon;
+
+            plugin.exports = module.exports as PluginExport;
+            delete plugin.fileContent;
         }
         catch (err) {
-            throw new AddonError(addon.name || addon.filename, filename, t("Addons.compileError"), {message: (err as Error).message, stack: (err as Error).stack}, this.prefix);
+            this.showAddonError(plugin, t("Addons.compileError"), {
+                message: (err as Error).message,
+                stack: (err as Error).stack
+            });
+            return false;
         }
-    }
 
-    startAddon(idOrAddon: string | Plugin) {return this.startPlugin(idOrAddon);}
-    stopAddon(idOrAddon: string | Plugin) {return this.stopPlugin(idOrAddon);}
-    getAddon(id: string) {return this.getPlugin(id);}
+        // Confirm the plugin has a name
+        if (!plugin.exports || !plugin.name) {
+            this.showAddonError(plugin, "Plugin had no exports or @name property", {
+                message: "Plugin had no exports or no @name property. @name property is required for all addons.",
+                stack: ""
+            });
+            return false;
+        }
 
-    startPlugin(idOrAddon: string | Plugin) {
-        const addon = typeof (idOrAddon) == "string" ? this.addonList.find(p => p.id == idOrAddon) : idOrAddon;
-        if (!addon) return;
-        const plugin = addon.instance;
+        // Confirm the exports are valid
+        if (typeof plugin.exports !== "function") {
+            this.showAddonError(plugin, "Plugin not a valid format.", {
+                message: "Plugins should be either a function or a class",
+                stack: ""
+            });
+            return false;
+        }
+
+        const {exports, ...meta} = Object.assign({}, plugin);
+
         try {
-            plugin.start();
+            // Load the plugin instance
+            const instance = exports.prototype ? new (exports as PluginConstructor)(meta) : (exports as PluginFactory)(meta);
+
+            // Confirm the required methods are present
+            if (typeof instance.start !== "function" || typeof instance.stop !== "function") {
+                this.showAddonError(plugin, "Missing start or stop function.", {
+                    message: "Plugins must have both a start and stop function.",
+                    stack: ""
+                });
+                return false;
+            }
+
+            plugin.instance = instance;
+
+            // Confirm required fields are present
+            if (!plugin.name || !plugin.author || !plugin.description || !plugin.version) {
+                this.showAddonError(plugin, "Plugin is missing name, author, description, or version", {
+                    message: "Plugin must provide name, author, description, and version.",
+                    stack: ""
+                });
+                return false;
+            }
+
+            return true;
         }
         catch (err) {
-            this.state[addon.id] = false;
-            this.trigger("disabled", addon);
-            Toasts.warning(t("Addons.couldNotStart", {name: addon.name, version: addon.version}));
-            Logger.stacktrace(this.name, `${addon.name} v${addon.version} could not be started.`, err as Error);
-            return new AddonError(addon.name, addon.filename, t("Addons.methodError", {method: "start()"}), {message: (err as Error).message, stack: (err as Error).stack}, this.prefix);
+            this.showAddonError(plugin, t("Addons.methodError", {method: "Plugin constructor()"}), {
+                message: (err as Error).message,
+                stack: (err as Error).stack
+            });
+            return false;
         }
-        this.trigger("started", addon.id);
-
-        if (this.hasInitialized) Toasts.success(t("Addons.enabled", {name: addon.name, version: addon.version}));
     }
 
-    stopPlugin(idOrAddon: string | Plugin) {
-        const addon = typeof (idOrAddon) == "string" ? this.addonList.find(p => p.id == idOrAddon) : idOrAddon;
-        if (!addon) return;
-        const plugin = addon.instance;
+    /** A plugin that hasn't started yet has no instance, so its source text stands in for it. */
+    hasSettings(plugin: Plugin) {
+        if (plugin.instance) return typeof plugin.instance.getSettingsPanel === "function";
+        return Boolean(plugin.fileContent?.includes("getSettingsPanel"));
+    }
+
+    startAddon(idOrAddon: string | Plugin) {
+        const plugin = this.resolveAddon(idOrAddon);
+        if (!plugin) return false;
+
+        if (!plugin.instance) {
+            const loaded = this.loadAddon(plugin);
+            if (!loaded) return false;
+        }
+
         try {
-            plugin.stop();
+            plugin.instance.start();
+
+            plugin.hasObserver = typeof plugin.instance.observer === "function";
         }
         catch (err) {
-            this.state[addon.id] = false;
-            Toasts.warning(t("Addons.couldNotStop", {name: addon.name, version: addon.version}));
-            Logger.stacktrace(this.name, `${addon.name} v${addon.version} could not be started.`, err as Error);
-            return new AddonError(addon.name, addon.filename, t("Addons.enabled", {method: "stop()"}), {message: (err as Error).message, stack: (err as Error).stack}, this.prefix);
+            // Disable the addon if it can't be started
+            this.state[plugin.id] = false;
+            this.trigger("disabled", plugin);
+            Toasts.warning(t("Addons.couldNotStart", {name: plugin.name, version: plugin.version}));
+            Logger.stacktrace(this.name, `${plugin.name} v${plugin.version} could not be started.`, err as Error);
+
+            this.showAddonError(plugin, t("Addons.methodError", {method: "start()"}), {
+                message: (err as Error).message,
+                stack: (err as Error).stack
+            });
+
+            return false;
         }
-        this.trigger("stopped", addon.id);
-        Toasts.error(t("Addons.disabled", {name: addon.name, version: addon.version}));
+
+        if (plugin.hasObserver) {
+            this.observerRef++;
+
+            if (typeof this.observer === "undefined") {
+                this.observer = new MutationObserver(this.onObserverMutations);
+
+                this.observer.observe(document, {
+                    childList: true,
+                    subtree: true
+                });
+            }
+        }
+
+        this.trigger("started", plugin.id);
+        if (this.hasInitialized) Toasts.success(t("Addons.enabled", {name: plugin.name, version: plugin.version}));
+        else this.initialAddonsLoaded++;
+
+        return true;
     }
 
-    getPlugin(idOrFile: string) {
-        const addon = this.addonList.find(c => c.id == idOrFile || c.filename == idOrFile);
-        if (!addon) return;
-        return addon;
+    stopAddon(idOrAddon: string | Plugin) {
+        const plugin = this.resolveAddon(idOrAddon);
+        if (!plugin) return false;
+
+        if (plugin.hasObserver) {
+            this.observerRef = this.observerRef <= 0 ? -1 : this.observerRef - 1;
+
+            if (this.observerRef === -1) {
+                this.observer?.disconnect();
+                this.observer = undefined;
+            }
+        }
+
+        try {
+            plugin.instance?.stop();
+        }
+        catch (err) {
+            this.state[plugin.id] = false;
+            Toasts.warning(t("Addons.couldNotStop", {name: plugin.name, version: plugin.version}));
+            Logger.stacktrace(this.name, `${plugin.name} v${plugin.version} could not be stopped.`, err as Error);
+
+            this.showAddonError(plugin, t("Addons.methodError", {method: "stop()"}), {
+                message: (err as Error).message,
+                stack: (err as Error).stack
+            });
+
+            return false;
+        }
+
+        this.trigger("stopped", plugin.id);
+        Toasts.error(t("Addons.disabled", {name: plugin.name, version: plugin.version}));
+
+        return true;
     }
 
     setupFunctions() {
         Events.on("navigate", this.onSwitch);
-        this.observer.observe(document, {
-            childList: true,
-            subtree: true
-        });
     }
 
     onSwitch() {
@@ -217,4 +316,6 @@ export default new class PluginManager extends AddonManager {
             catch (err) {Logger.stacktrace(this.name, `Unable to fire observer for ${this.addonList[i].name} v${this.addonList[i].version}`, err as Error);}
         }
     }
-};
+}
+
+export default new PluginManager();

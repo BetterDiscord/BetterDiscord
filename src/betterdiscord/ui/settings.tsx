@@ -1,18 +1,14 @@
-import React, {ReactDOM} from "@modules/react";
-import Settings from "@stores/settings";
+import ReactDOM from "@modules/reactdom";
+import React from "react";
+import Settings, {type SettingsCollection} from "@stores/settings";
 import JsonStore from "@stores/json";
-import {Filters, getByKeys, getLazy, getLazyByPrototypes, getLazyByStrings, getMangled} from "@webpack";
+import {Filters, getByKeys, getBySource, getLazy, getLazyBySource} from "@webpack";
 import Patcher from "@modules/patcher";
 
-import ReactUtils from "@api/reactutils";
-
 import AddonPage from "@ui/settings/addonpage";
-import Header from "@ui/settings/sidebarheader";
 
-import type {SettingsCategory} from "@data/settings";
-import type {ComponentType, ReactNode} from "react";
+import type {RadioOption, SettingsCategory} from "@data/settings";
 import VersionInfo from "./misc/versioninfo";
-import {findInTree} from "@common/utils";
 import {useForceUpdate, useStateFromStores} from "./hooks";
 import SettingsPanel from "./settings/panel";
 import {CustomCSS} from "@builtins/builtins";
@@ -23,130 +19,19 @@ import Button from "./base/button";
 import {HistoryIcon} from "lucide-react";
 import {t} from "@common/i18n";
 import Modals from "./modals";
+import AddonSettingsRoute from "@stores/addonsettings";
 import changelog from "@data/changelog";
+import type AddonManager from "@modules/addonmanager";
+import toasts from "@stores/toasts";
+import ContextMenuPatcher from "@api/contextmenu";
+import type {GroupOnChange} from "./settings/group";
 
-const UserSettings = getByKeys<any>(["openUserSettings", "openUserSettingsFromParsedUrl"], {firstId: 840065, cacheId: "core-settings-usersettings"});
+const ContextMenu = new ContextMenuPatcher();
 
-interface Section {
-    section: string;
-    element?: (ComponentType | (() => ReactNode));
-    label?: string;
-    className?: string;
-    onClick?: (t: any) => void;
-    tabPredicate?: () => boolean;
-}
-// Probably removed as an FYI
-interface PaneLayout {
-    buildLayout(): [];
-    StronglyDiscouragedCustomComponent(): React.ReactNode;
+const UserSettings = getByKeys<any>(["openUserSettings"], {firstId: 840065, cacheId: "core-settings-usersettings"});
 
-    useTitle?(): React.ReactNode;
-}
-interface PanelLayout {
-    buildLayout(): [] | [pane: PaneLayout];
-    StronglyDiscouragedCustomComponent(): React.ReactNode;
-    useTitle(): React.ReactNode;
-}
-
-type Trailing = ({
-    // ngl idk
-    type: 0,
-} | {
-    type: 1,
-    badgeComponent?: unknown;
-} | {
-    type: 2,
-    useCount(): number;
-} | {
-    type: 3,
-    useDecoration(x: unknown, y: unknown): React.ReactNode;
-}) & {
-    getDismissibleContentTypes?(): unknown[];
-};
-
-interface SidebarItemLayout {
-    icon: DiscordIcon;
-    useTitle(): React.ReactNode;
-    getLegacySearchKey(): string;
-    buildLayout(): [] | [panel: PanelLayout];
-
-    /**
-     * @warning You cannot have page with onClick!
-     */
-    onClick?(): void;
-
-    /** You can use react hooks here! */
-    usePredicate?(): boolean;
-
-    trailing?: Trailing;
-}
-
-interface SectionLayout {
-    useTitle(): React.ReactNode;
-    buildLayout(): SidebarItemLayout[];
-    usePredicate?(): boolean;
-}
-
-interface LayoutBuilder {
-    pane?(key: string, panel: PaneLayout): PaneLayout;
-    panel(key: string, panel: PanelLayout): PanelLayout;
-    sidebarItem(key: string, panel: SidebarItemLayout): SidebarItemLayout;
-    section(key: string, panel: SectionLayout): SectionLayout;
-}
-
-type LayoutConstructor = {
-    title(): React.ReactNode;
-    icon: DiscordIcon;
-
-    predicate?(): boolean;
-} & ({
-    header(): React.ReactNode;
-    render(): React.ReactNode;
-} | {
-    onClick(): void;
-});
-
-/** @description On true clicking open will open not open the page. On false will open the page */
-const useCustomCSSClickable = () => {
-    const state = useStateFromStores(Settings, () => Settings.get<string>("settings", "customcss", "openAction"));
-
-    return ["detached", "external", "system"].includes(state);
-};
-const useCustomCSSViewable = () => !useCustomCSSClickable();
-
-function LayerSettingTitle() {
-    const [node, setNode] = React.useState<HTMLElement | undefined | null | void>();
-
-    return (
-        <>
-            <div
-                className="bd-sidebar-header"
-                ref={(v) => {
-                    setNode(v?.parentElement?.parentElement || v);
-                    return setNode;
-                }}
-            >
-                BetterDiscord
-            </div>
-            {node && ReactDOM.createPortal(
-                <DiscordModules.Tooltip color="primary" position="top" text={t("Modals.changelog")}>
-                    {props =>
-                        <Button {...props} className="bd-changelog-button" look={Button.Looks.BLANK} color={Button.Colors.TRANSPARENT} size={Button.Sizes.NONE} onClick={() => Modals.showChangelogModal(changelog)}>
-                            <HistoryIcon className="bd-icon" size="16px" />
-                        </Button>
-                    }
-                </DiscordModules.Tooltip>,
-                node
-            )}
-        </>
-    );
-}
-
-export const SettingsTitleContext = React.createContext((v: React.ReactNode) => v);
-
-export default new class SettingsRenderer {
+const SettingsRenderer = new class SettingsRenderer {
     initialize() {
-        this.patchSections();
         this.patchModalSettings();
         this.patchVersionInformation();
     }
@@ -165,66 +50,24 @@ export default new class SettingsRenderer {
         return drawerStates[collection][group];
     }
 
-    onChange(onChange: (c: string, s: string, v: unknown) => void) {
-        return (categoryId: string, settingId: string, value: unknown) => {
-            onChange(categoryId, settingId, value);
-
-            // Delay until after switch animation
-            // customcss is here to let the tab show/hide
-            // since that component is out of our control/scope
-            if (settingId === "customcss") {
-                setTimeout(this.forceUpdate.bind(this), 250);
-            }
-        };
+    buildSettingsPanel(id: string, title: string, groups: SettingsCategory[], onChange: GroupOnChange) {
+        return React.createElement(SettingsPanel, {
+            id,
+            title,
+            groups,
+            onChange: onChange.bind(this),
+            onDrawerToggle: this.onDrawerToggle.bind(this),
+            getDrawerState: this.getDrawerState.bind(this)
+        });
     }
 
-    buildSettingsPanel(id: string, title: string, groups: SettingsCategory[], onChange: (c: string, s: string, v: unknown) => void) {
-        return React.createElement(SettingsPanel, {id, title, groups, onChange: this.onChange(onChange).bind(this), onDrawerToggle: this.onDrawerToggle.bind(this), getDrawerState: this.getDrawerState.bind(this)});
-    }
-
-    getAddonPanel(title: string, options = {}) {
+    getAddonPanel(title: string, options: {store: AddonManager;}) {
         return (props: any) => {
             return React.createElement(AddonPage, Object.assign({}, {
                 title: title,
                 ...props
             }, options));
         };
-    }
-
-    async patchSections() {
-        const UserSettingsLayer = await getLazyByPrototypes<{prototype: {getPredicateSections(): Section[];};}>(["getPredicateSections"]);
-        if (!UserSettingsLayer) return;
-
-        Patcher.after("SettingsManager", UserSettingsLayer.prototype, "getPredicateSections", (thisObject: unknown, _: unknown, returnValue: any) => {
-            let location = returnValue.findIndex((s: Section) => s.section.toLowerCase() == "changelog") - 1;
-            if (location < 0) return;
-            const insert = (section: Section) => {
-                returnValue.splice(location, 0, section);
-                location++;
-            };
-            insert({section: "DIVIDER"});
-            insert({section: "CUSTOM", element: Header});
-            for (const collection of Settings.collections) {
-                insert({
-                    section: collection.id,
-                    label: collection.name.toString(),
-                    className: `bd-${collection.id}-tab`,
-                    element: () => this.buildSettingsPanel(collection.id, collection.name, collection.settings, Settings.onSettingChange.bind(Settings, collection.id))
-                });
-            }
-            for (const panel of Settings.panels.sort((a, b) => a.order > b.order ? 1 : -1)) {
-                if (panel.clickListener) panel.onClick = () => panel.clickListener?.(thisObject);
-                if (!panel.className) panel.className = `bd-${panel.id}-tab`;
-                if (panel.type === "addon" && !panel.element) panel.element = this.getAddonPanel(panel.label, {store: panel.manager});
-                insert({
-                    section: panel.id,
-                    label: panel.label.toString(),
-                    className: panel.className,
-                    element: panel.element,
-                    onClick: panel.onClick
-                });
-            }
-        });
     }
 
     private layoutBuilder?: LayoutBuilder;
@@ -278,22 +121,16 @@ export default new class SettingsRenderer {
                     let layout: [] | [panel: PanelLayout] = [];
 
                     if ("render" in item) {
-                        let panelLayout: [] | [pane: PaneLayout] = [];
+                        const custom = layoutBuilder.custom(key, {
+                            Component: () => <item.render />
+                        });
 
-                        if (layoutBuilder.pane) {
-                            const pane = layoutBuilder.pane(key, {
-                                buildLayout: () => [],
-                                StronglyDiscouragedCustomComponent: item.render,
-                                useTitle: item.header
-                            });
-
-                            panelLayout = [pane];
-                        }
-
+                        const category = layoutBuilder.category(key, {
+                            buildLayout: () => [custom]
+                        });
 
                         const panel = layoutBuilder.panel(key, {
-                            buildLayout: () => panelLayout,
-                            StronglyDiscouragedCustomComponent: item.render,
+                            buildLayout: () => [category],
                             useTitle: item.header
                         });
 
@@ -304,15 +141,20 @@ export default new class SettingsRenderer {
                         buildLayout: () => layout,
                         useTitle: item.title,
                         icon: item.icon,
-                        getLegacySearchKey: () => `BETTERDISCORD_${key}`,
-                        usePredicate: () => true
+                        usePredicate: () => true,
+                        useSearchTerms: () => [
+                            "betterdiscord", "bd",
+                            ...item.useSearchTerms()
+                        ]
                     });
 
                     if (typeof item.predicate === "function") {
                         sidebar.usePredicate = () => !!item.predicate!();
                     }
 
-                    (sidebar as any).useSearchable = () => ["test"];
+                    if (typeof item.useMenu === "function") {
+                        sidebar.useMenu = () => item.useMenu!();
+                    }
 
                     if ("onClick" in item) {
                         sidebar.onClick = item.onClick;
@@ -322,19 +164,22 @@ export default new class SettingsRenderer {
                 };
 
                 const makeSettingsPanelProvider = (children: React.ReactNode) => {
-                    const ref: {
-                        current: {
-                            text?: React.ReactNode;
-                            children?: React.ReactNode;
-                        };
-                    } = {
-                        current: {}
+                    const listeners = new Set<() => void>();
+                    let items = {
+                        text: null as React.ReactNode,
+                        children: null as React.ReactNode
                     };
 
-                    let forceUpdate: () => void;
                     function PanelHeader() {
                         const [node, setNode] = React.useState<HTMLElement | undefined>();
-                        forceUpdate = useForceUpdate()[1];
+                        const {text, children: child} = items;
+
+                        const [, forceUpdate] = useForceUpdate();
+
+                        React.useLayoutEffect(() => {
+                            listeners.add(forceUpdate);
+                            return listeners.delete.bind(listeners, forceUpdate) as unknown as ReturnType<React.EffectCallback>;
+                        }, [forceUpdate]);
 
                         return (
                             <>
@@ -358,12 +203,12 @@ export default new class SettingsRenderer {
                                         return () => setNode(undefined);
                                     }}
                                 >
-                                    {ref.current.text}
+                                    {text}
                                 </div>
 
                                 {node && (
                                     ReactDOM.createPortal(
-                                        <div className="bd-settings-page-title-children">{ref.current.children}</div>,
+                                        <div className="bd-settings-page-title-children">{child}</div>,
                                         node
                                     )
                                 )}
@@ -376,8 +221,13 @@ export default new class SettingsRenderer {
                         render: () => (
                             <SettingsTitleContext
                                 value={(value) => {
-                                    ref.current = (value as {props: typeof ref["current"];}).props;
-                                    forceUpdate();
+                                    items = {
+                                        children: (value as React.ReactElement<{children: React.ReactNode;}>).props.children,
+                                        text: (value as React.ReactElement<{text: React.ReactNode;}>).props.text
+                                    };
+
+                                    listeners.forEach(listener => listener());
+
                                     return null;
                                 }}
                             >
@@ -388,19 +238,29 @@ export default new class SettingsRenderer {
                 };
 
                 for (const collection of Settings.collections) {
-                    // if (collection.disabled) continue;
+                    const items = collection.settings.map(m => [m.name, m.settings.map(setting => setting.name)]).flat(2) as string[];
 
                     insert(collection.id, {
-                        ...makeSettingsPanelProvider(this.buildSettingsPanel(collection.id, collection.name, collection.settings, Settings.onSettingChange.bind(Settings, collection.id))),
+                        ...makeSettingsPanelProvider(
+                            this.buildSettingsPanel(
+                                collection.id,
+                                collection.name,
+                                collection.settings,
+                                Settings.onSettingChange.bind(Settings, collection.id) as GroupOnChange
+                            )
+                        ),
                         icon: Logo.Discord,
-                        title: () => collection.name
+                        title: () => collection.name,
+                        useMenu: () => useCollectionMenu(collection),
+                        useSearchTerms: () => [
+                            collection.name,
+                            ...items
+                        ]
                     });
                 }
 
                 for (const panel of Settings.panels.sort((a, b) => a.order > b.order ? 1 : -1)) {
-                    // if (panel.clickListener) panel.onClick = () => panel.clickListener?.(thisObject);
-                    // if (!panel.className) panel.className = `bd-${panel.id}-tab`;
-                    if (panel.type === "addon" && !panel.element) panel.element = this.getAddonPanel(panel.label, {store: panel.manager});
+                    if (panel.type === "addon" && !panel.element) panel.element = this.getAddonPanel(panel.label, {store: panel.manager!});
 
                     const icon = panel.icon ? lucideToDiscordIcon(panel.icon) : () => panel.id;
 
@@ -409,14 +269,16 @@ export default new class SettingsRenderer {
                             ...makeSettingsPanelProvider(React.createElement(panel.element!)),
                             icon,
                             title: () => panel.label,
-                            predicate: useCustomCSSViewable
-
+                            predicate: checkAll(useCustomCSSEnabled, () => !useCustomCSSClickable()),
+                            useSearchTerms: () => [panel.label],
                         });
+
                         insert("customcss_clickable", {
                             icon,
                             title: () => panel.label,
-                            predicate: useCustomCSSClickable,
-                            onClick: () => CustomCSS.open()
+                            predicate: checkAll(useCustomCSSEnabled, useCustomCSSClickable),
+                            onClick: () => CustomCSS.open(),
+                            useSearchTerms: () => [panel.label]
                         });
 
                         continue;
@@ -426,6 +288,11 @@ export default new class SettingsRenderer {
                         ...makeSettingsPanelProvider(React.createElement(panel.element!)),
                         icon,
                         title: () => panel.label,
+                        useMenu: panel.type === "addon" ? () => useAddonMenu(panel.manager!) : undefined,
+                        useSearchTerms: () => [
+                            panel.label,
+                            typeof panel.searchable === "function" ? panel.searchable().filter(m => typeof m === "string") : []
+                        ].flat()
                     });
                 }
 
@@ -434,22 +301,24 @@ export default new class SettingsRenderer {
             useTitle: () => Object.assign(<LayerSettingTitle />, {toString: () => "BetterDiscord"}),
         });
 
-        Patcher.after("SettingsManager", rootLayout, "buildLayout", (that, args, res) => {
-            let index = res.findIndex((layout) => (layout as any).key === "activity_section") + 1;
-            if (index === -1) index = res.length;
+        Patcher.after("SettingsManager", rootLayout, "buildLayout", (_, __, res) => {
+            const index = res.findIndex((layout) => (layout as any).key === "games_and_apps_section") + 1;
 
             res.splice(index, 0, section);
         });
     }
 
     patchSettingsSearch() {
-        const search = getMangled<{
+        const search = getBySource<{
             search(): Record<string, any>;
-        }>(".PRIVACY_AND_SAFETY_PERSISTENT_VERIFICATION_CODES]", {
-            search: Filters.byStrings(".PRIVACY_AND_SAFETY_PERSISTENT_VERIFICATION_CODES]")
-        }, {cacheId: "core-settings-search"});
+        }>([".PRIVACY_AND_SAFETY_PERSISTENT_VERIFICATION_CODES]"], {
+            map: {
+                search: Filters.byStrings(".PRIVACY_AND_SAFETY_PERSISTENT_VERIFICATION_CODES]")
+            },
+            cacheId: "core-settings-search"
+        })!;
 
-        Patcher.after("SettingsManager", search, "search", (that, args, res) => {
+        Patcher.after("SettingsManager", search, "search", (_, __, res) => {
             res = {...res}; // Discord freezes the object
 
             function insert(key: string, item: {
@@ -501,12 +370,20 @@ export default new class SettingsRenderer {
     }
 
     async patchVersionInformation() {
-        const versionDisplayModule = await getLazyByStrings<{A(): void;}>(["copyValue", "RELEASE_CHANNEL"], {defaultExport: false});
-        if (!versionDisplayModule?.A) return;
+        const versionDisplayModule = (await getLazyBySource<{
+            versionDisplay: React.FC;
+        }>(["copyValue", "RELEASE_CHANNEL", "Build Override"], {
+            map: {
+                versionDisplay: Filters.byStrings("copyValue", "RELEASE_CHANNEL", "Build Override")
+            },
+            searchDefault: false,
+            mapDeclarations: true,
+            cacheId: "bd-settings-version-info"
+        }))!;
 
-        Patcher.after("SettingsManager", versionDisplayModule, "A", () => {
-            return React.createElement(VersionInfo);
-        });
+        if (typeof versionDisplayModule.versionDisplay !== "function") return;
+
+        Patcher.instead("SettingsManager", versionDisplayModule, "versionDisplay", () => <VersionInfo />);
     }
 
     public openSettingsPage(key: string) {
@@ -515,11 +392,269 @@ export default new class SettingsRenderer {
         });
     }
 
-    forceUpdate() {
-        const viewClass = DiscordModules.ViewClasses?.standardSidebarView.split(" ")[0];
-        const node = document.querySelector(`.${viewClass}`);
-        if (!node) return;
-        const stateNode = findInTree(ReactUtils.getInternalInstance(node), (m: {getPredicateSections: any;}) => m && m.getPredicateSections, {walkable: ["return", "stateNode"]});
-        if (stateNode) stateNode.forceUpdate();
+    private readonly DISCORD_USER_SETTINGS_MODAL_KEY: string = typeof UserSettings?.USER_SETTINGS_MODAL_KEY === "string" ? UserSettings.USER_SETTINGS_MODAL_KEY : "USER_SETTINGS_MODAL_MODAL_KEY";
+
+    public closeUserSettingsModal() {
+        Modals.ModalActions.closeModal(this.DISCORD_USER_SETTINGS_MODAL_KEY);
     }
 };
+
+interface PanelLayout {
+    buildLayout(): [category: CategoryLayout];
+    useTitle(): React.ReactNode;
+}
+
+type Trailing = ({
+    // ngl idk
+    type: 0,
+} | {
+    type: 1,
+    badgeComponent?: unknown;
+} | {
+    type: 2,
+    useCount(): number;
+} | {
+    type: 3,
+    useDecoration(x: unknown, y: unknown): React.ReactNode;
+}) & {
+    getDismissibleContentTypes?(): unknown[];
+};
+
+interface SidebarItemLayout {
+    icon: DiscordIcon;
+    useTitle(): React.ReactNode;
+    buildLayout(): [] | [panel: PanelLayout];
+    useSearchTerms(): string[];
+
+    /**
+     * ⚠️ You cannot have page with onClick!
+     */
+    onClick?(): void;
+
+    /** You can use react hooks here! */
+    usePredicate?(): boolean;
+
+    trailing?: Trailing;
+
+    useMenu?(): React.ReactNode;
+}
+
+interface SectionLayout {
+    useTitle(): React.ReactNode;
+    buildLayout(): SidebarItemLayout[];
+    usePredicate?(): boolean;
+}
+
+interface CustomLayout {
+    Component: React.ComponentType;
+}
+
+interface CategoryLayout {
+    buildLayout(): CustomLayout[];
+}
+
+interface LayoutBuilder {
+    custom(key: string, custom: CustomLayout): CustomLayout;
+    category(key: string, custom: CategoryLayout): CategoryLayout;
+    panel(key: string, panel: PanelLayout): PanelLayout;
+    sidebarItem(key: string, panel: SidebarItemLayout): SidebarItemLayout;
+    section(key: string, panel: SectionLayout): SectionLayout;
+}
+
+type LayoutConstructor = {
+    title(): React.ReactNode;
+    icon: DiscordIcon;
+
+    predicate?(): boolean;
+    useMenu?(): React.ReactNode;
+    useSearchTerms(): string[];
+} & ({
+    header(): React.ReactNode;
+    render(): React.ReactNode;
+} | {
+    onClick(): void;
+});
+
+const checkAll = (...hooks: Array<() => boolean>) => () => hooks.map(hook => hook()).every(x => x);
+
+const useCustomCSSEnabled = () => useStateFromStores(Settings, () => Settings.get<boolean>("settings", "customcss", "customcss"), []);
+
+/** @description On true clicking open will open not open the page. On false will open the page */
+const useCustomCSSClickable = () => {
+    const state = useStateFromStores(Settings, () => Settings.get<string>("settings", "customcss", "openAction"), []);
+    const isDetached = useStateFromStores(CustomCSS, () => CustomCSS.isDetached, []);
+
+    return isDetached || ["detached", "external", "system"].includes(state);
+};
+
+function LayerSettingTitle() {
+    const [node, setNode] = React.useState<HTMLElement | undefined | null | void>();
+
+    return (
+        <>
+            <div
+                className="bd-sidebar-header"
+                ref={(v) => {
+                    let nNode = v as HTMLElement;
+                    if (v?.parentElement?.parentElement) {
+                        // If discord changes the dom layout don't blame me
+                        // if context menu
+                        if (v.parentElement.parentElement.role === "group") {
+                            nNode = v.parentElement as HTMLElement;
+                        }
+                        // if settings modal layer
+                        else {
+                            nNode = v.parentElement.parentElement as HTMLElement;
+                        }
+                    }
+
+                    setNode(nNode);
+                    return setNode;
+                }}
+            >
+                BetterDiscord
+            </div>
+            {!!node && ReactDOM.createPortal(
+                <DiscordModules.Tooltip color="primary" position="top" text={t("Modals.changelog")}>
+                    {props =>
+                        <Button {...props} className="bd-changelog-button" look={Button.Looks.BLANK} color={Button.Colors.TRANSPARENT} size={Button.Sizes.NONE} onClick={() => Modals.showChangelogModal(changelog)}>
+                            <HistoryIcon className="bd-icon" size="16px" />
+                        </Button>
+                    }
+                </DiscordModules.Tooltip>,
+                node
+            )}
+        </>
+    );
+}
+
+export const SettingsTitleContext = React.createContext((v: React.ReactNode) => v);
+
+function openCategory(id: string) {
+    ContextMenu.close();
+    SettingsRenderer.openSettingsPage(id);
+}
+
+function useCollectionMenu(collection: SettingsCollection) {
+    const settings = useStateFromStores(Settings, () => {
+        return collection.settings.map(category => ({
+            id: category.id,
+            name: category.name!,
+            settings: category.settings
+                .filter(s => (s.type === "switch" || s.type === "dropdown") && !s.hidden)
+                .map(setting => {
+                    if (setting.type === "dropdown") {
+                        return {
+                            type: "dropdown",
+                            id: setting.id,
+                            label: setting.name!,
+                            disabled: setting.disabled,
+                            options: (setting as any).options as Array<RadioOption<string>>,
+                            value: Settings.get<string>(collection.id, category.id, setting.id),
+                            action: (value: string) => Settings.set(collection.id, category.id, setting.id, value)
+                        } as const;
+                    }
+
+                    return {
+                        type: "switch",
+                        id: setting.id,
+                        label: setting.name!,
+                        disabled: setting.disabled,
+                        checked: Settings.get<boolean>(collection.id, category.id, setting.id),
+                        action: () => Settings.set(collection.id, category.id, setting.id, !Settings.get(collection.id, category.id, setting.id))
+                    } as const;
+                })
+        }));
+    }, []);
+
+    return (
+        <>
+            {settings.map(category => (
+                <ContextMenu.Item
+                    label={category.name}
+                    id={category.id}
+                    action={() => openCategory(collection.id)}
+                    key={`bd.${collection.id}.${category.id}`}
+                >
+                    {category.settings.map(setting => {
+                        if (setting.type === "dropdown") {
+                            return (
+                                <ContextMenu.Item key={`bd.${collection.id}.${category.id}.${setting.id}`} label={setting.label} id={setting.id} disabled={setting.disabled}>
+                                    <ContextMenu.Group id={setting.id}>
+                                        {setting.options.map(option => (
+                                            <ContextMenu.RadioItem
+                                                // @ts-expect-error internal
+                                                label={option.label}
+                                                group={setting.id}
+                                                id={`${setting.id}-${option.value}`}
+                                                key={`bd.${collection.id}.${category.id}.${setting.id}-${option.value}`}
+                                                action={() => setting.action(option.value)}
+                                                checked={setting.value === option.value}
+                                            />
+                                        ))}
+                                    </ContextMenu.Group>
+                                </ContextMenu.Item>
+                            );
+                        }
+                        return (
+                            <ContextMenu.CheckboxItem {...setting} key={`bd.${collection.id}.${category.id}.${setting.id}`} />
+                        );
+                    })}
+                </ContextMenu.Item>
+            ))}
+        </>
+    );
+}
+
+function useAddonMenu(manager: AddonManager) {
+    const addons = useStateFromStores(manager, () => manager.addonList.map(a => a.name).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map((name) => [name as string, manager.resolveAddon(name), manager.isEnabled(name)] as const), [], true);
+
+    const toggles = React.useMemo(() => addons.map(([name, addon, enabled]) => (
+        <ContextMenu.CheckboxItem
+            label={name}
+            id={name}
+            checked={enabled}
+            key={`bd.${manager.prefix}.${name}`}
+            disabled={addon?.partial}
+            action={(e: React.MouseEvent) => {
+                if (!e.shiftKey) {
+                    manager.toggleAddon(name);
+                    return;
+                }
+
+                if (!manager.isEnabled(name)) {
+                    toasts.warning(t("Addons.isDisabled", {name}));
+                    return;
+                }
+
+                if (addon && manager.hasSettings(addon)) {
+                    AddonSettingsRoute.open(manager.prefix, addon.id);
+                    openCategory(manager.prefix + "s");
+                }
+                else {
+                    toasts.warning(t("Addons.noSettings", {name}));
+                }
+            }}
+        />
+    )), [addons, manager]);
+
+    return (
+        <>
+            <ContextMenu.Group key={`bd.${manager.prefix}.installed`}>
+                {toggles}
+            </ContextMenu.Group>
+            <ContextMenu.Group key={`bd.${manager.prefix}.store`}>
+                <ContextMenu.Item
+                    label={t("Addons.openStore", {context: manager.prefix})}
+                    id={`${manager.prefix}-store`}
+                    action={() => {
+                        AddonSettingsRoute.openStore(manager.prefix);
+                        openCategory(manager.prefix + "s");
+                    }}
+                />
+            </ContextMenu.Group>
+        </>
+    );
+}
+
+export default SettingsRenderer;

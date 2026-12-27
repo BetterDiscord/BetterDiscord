@@ -1,23 +1,28 @@
-import React from "@modules/react";
+import React from "react";
 import Divider from "@ui/divider";
-import type {PropsWithChildren} from "react";
 
-
-export type SettingItemProp = PropsWithChildren<{
+export interface SettingItemProps {
     id: string;
     name?: string;
     note?: string;
     inline?: boolean;
-}>;
+    children?: React.ReactNode;
+    divider?: boolean;
 
-export default function SettingItem({id, name, note, inline, children}: SettingItemProp) {
+    /** Shown right after the label, such as a reset button. */
+    action?: React.ReactNode;
+};
+
+export default function SettingItem(props: SettingItemProps) {
+    const {id, name, note, inline, children, divider = true, action} = props;
+    const label = <label htmlFor={id} className={"bd-setting-title"}>{name}</label>;
     return <div className={"bd-setting-item" + (inline ? " inline" : "")}>
         <div className={"bd-setting-header"}>
-            <label htmlFor={id} className={"bd-setting-title"}>{name}</label>
+            {action ? <div className="bd-setting-title-wrap">{label}{action}</div> : label}
             {inline && children}
         </div>
         <div className={"bd-setting-note"}>{note}</div>
         {!inline && children}
-        <Divider className="bd-setting-divider" />
+        {divider && <Divider className="bd-setting-divider" />}
     </div>;
 }

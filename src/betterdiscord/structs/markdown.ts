@@ -1,7 +1,7 @@
 import DiscordModules from "@modules/discordmodules";
 import {extend} from "@common/utils";
 import type {ReactElement} from "react";
-import type {Rules, SimpleMarkdown} from "discord/modules";
+import type {Rules, SimpleMarkdown} from "@typed/discord/modules";
 
 
 export default class SimpleMarkdownExt {
@@ -15,6 +15,22 @@ export default class SimpleMarkdownExt {
     }
 
     static _initialize() {
+        if (DiscordModules.SimpleMarkdownWrapper) {
+            this._parse = (s) => DiscordModules.SimpleMarkdownWrapper!.parse(s, true, {
+                allowLinks: true
+            });
+            this._renderer = o => o as ReactElement;
+
+            return;
+        }
+
+        if (!DiscordModules.SimpleMarkdown) {
+            this._parse = (s) => s as unknown as object;
+            this._renderer = o => o as ReactElement;
+
+            return;
+        }
+
         const SMD: SimpleMarkdown = DiscordModules.SimpleMarkdown!;
         const originalLink = SMD.defaultRules.link.react!;
         const newRules: SimpleMarkdown["defaultRules"] = extend({}, SMD.defaultRules, {

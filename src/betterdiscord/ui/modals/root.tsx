@@ -1,41 +1,53 @@
 import clsx from "clsx";
-import React from "@modules/react";
-import type {PropsWithChildren} from "react";
+import React, {type PropsWithChildren} from "react";
 import DiscordModules from "@modules/discordmodules";
-import {getByKeys, getModule} from "@webpack";
-
+import {Filters, getByKeys, getBySource, getProxy} from "@webpack";
 
 // TODO: rewrite these types properly
 const Anims: any = getByKeys(["Easing"], {firstId: 615300, cacheId: "core-modalroot-anims"});
 
 
-export const Sizes = Object.freeze({
+export const ModalSizes = Object.freeze({
     SMALL: "bd-modal-small",
     MEDIUM: "bd-modal-medium",
     LARGE: "bd-modal-large",
     DYNAMIC: ""
 });
 
-export const Styles = Object.freeze({
+export const ModalStyles = Object.freeze({
     STANDARD: "bd-modal-standard",
     CUSTOM: ""
 });
 
+const ReactFocusRings = getProxy<typeof import("react-focus-rings")>(Filters.bySource("focus-rings-ring"), {
+    cacheId: "core-react-focus-rings",
+    map: {
+        FocusRing: Filters.byStrings("FocusRing was given a focusTarget"),
+        FocusRingScope: Filters.byStrings(".current),", ".Provider,{value:", ".current.setThemeOptions"),
+        FocusRingManager: x => typeof x === "object"
+    }
+});
 
-const FocusLock: any = getModule(m => m?.render?.toString().includes("impressionProperties") && m?.render?.toString().includes(".Provider"), {
-    searchExports: true,
-    firstId: 305866,
+const FocusLock = getBySource<{useFocusLock(containerRef: React.RefObject<HTMLElement | null>): void;}>(["containerElementRef"], {
+    map: {
+        useFocusLock: Filters.byStrings("containerElementRef")
+    },
+    firstId: 315710,
     cacheId: "core-modalroot-focuslock"
-}) ?? React.Fragment;
+});
+const useFocusLock = FocusLock?.useFocusLock ?? (() => {});
 
 type RootProps = PropsWithChildren<{
     className?: string;
     transitionState?: number;
-    size?: typeof Sizes[keyof typeof Sizes];
-    style?: typeof Styles[keyof typeof Styles];
+    size?: typeof ModalSizes[keyof typeof ModalSizes];
+    style?: typeof ModalStyles[keyof typeof ModalStyles];
 }>;
 
-export default function ModalRoot({className, transitionState, children, size = Sizes.DYNAMIC, style = Styles.CUSTOM}: RootProps) {
+export default function ModalRoot({className, transitionState, children, size = ModalSizes.DYNAMIC, style = ModalStyles.CUSTOM}: RootProps) {
+    const ref = React.useRef<HTMLDivElement>(null);
+    useFocusLock(ref);
+
     const visible = transitionState == 0 || transitionState == 1; // 300 ms
 
     const preferences: any = React.useContext(DiscordModules.AccessibilityContext ?? {});
@@ -51,59 +63,21 @@ export default function ModalRoot({className, transitionState, children, size = 
         }
     });
 
-    return <FocusLock disableTrack={true}>
-        <DiscordModules.ReactSpring.animated.div
+    return (
+        <ReactFocusRings.FocusRingScope containerRef={ref}>
+            <DiscordModules.ReactSpring.animated.div
+                ref={ref}
+                role="dialog"
+                aria-modal={true}
+                tabIndex={-1}
                 className={clsx("bd-modal-root", size, className, style)}
                 style={springStyles}
             >
-        {children}
-    </DiscordModules.ReactSpring.animated.div>
-    </FocusLock>;
-    // const [visible, setVisible] = React.useState(true);
-
-    // const visible = transitionState < 2;
-    // const springTransition = Spring.useTransition(transitionState, {
-    //     keys: e => e ? "backdrop" : "empty",
-    //     from: {
-    //         opacity: 0,
-    //         transform: "scale(0.7)"
-    //     },
-    //     enter: {
-    //         opacity: 1,
-    //         transform: "scale(1)"
-    //     },
-    //     leave: {
-    //         opacity: 0,
-    //         transform: "scale(0.7)"
-    //     },
-    //     // config: (a, b, c, d) => {
-    //     //     console.log({a, b, c, d});
-    //     //     return {
-    //     //         duration: a ? 300 : 100,
-    //     //         easing: a ? Anims.Easing.inOut(Anims.Easing.back()) : Anims.Easing.quad,
-    //     //         clamp: true
-    //     //     };
-    //     // }
-    //     config: (a, b, c) => {
-    //         console.log({a, b, c});
-    //         return {
-    //             duration: true ? 300 : 100,
-    //             easing: true ? Anims.Easing.inOut(Anims.Easing.back()) : Anims.Easing.quad,
-    //             clamp: true
-    //         };
-    //     }
-    // });
-
-    // return springTransition((styles, isVisible) => {
-    //     if (!isVisible) console.log("not visible");
-    //     return <Spring.animated.div
-    //             className={clsx("bd-modal-root", size, className, style)}
-    //             style={styles}
-    //         >
-    //     {children}
-    // </Spring.animated.div>;
-    // });
+                {children}
+            </DiscordModules.ReactSpring.animated.div>
+        </ReactFocusRings.FocusRingScope>
+    );
 }
 
-ModalRoot.Sizes = Sizes;
-ModalRoot.Styles = Styles;
+ModalRoot.Sizes = ModalSizes;
+ModalRoot.Styles = ModalStyles;

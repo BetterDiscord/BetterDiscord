@@ -58,12 +58,6 @@ interface BrowserClipboardServiceType {
         readText: (t?: string) => string | Promise<string>;
     };
 }
-interface TextAreaInputControllerType {
-    prototype: {
-        _actual: HTMLElement;
-        setSelectionRange(this: TextAreaInputControllerType["prototype"]): void;
-    };
-}
 
 export default new class Editor {
     initPromise: Promise<void> | null = null;
@@ -183,29 +177,12 @@ export default new class Editor {
             });
 
             amdLoader(["vs/platform/clipboard/browser/clipboardService"], ({BrowserClipboardService}: {BrowserClipboardService: BrowserClipboardServiceType;}) => {
-                Patcher.instead("monaco-editor", BrowserClipboardService.prototype, "readText", (that: any, [type]: [type?: string], original: (t?: string) => void) => {
+                Patcher.instead("monaco-editor", BrowserClipboardService.prototype, "readText", (that, [type], original) => {
                     if (type) {
                         return original.call(that, type);
                     }
 
                     return Promise.resolve(DiscordNative.clipboard.read());
-                });
-            });
-            amdLoader(["vs/editor/browser/controller/textAreaInput"], ({TextAreaWrapper}: {TextAreaWrapper: TextAreaInputControllerType;}) => {
-                Patcher.instead("monaco-editor", TextAreaWrapper.prototype, "setSelectionRange", (that: any, args, original) => {
-                    const domNode = (that as TextAreaInputControllerType["prototype"])._actual;
-
-                    const undo = Patcher.instead("monaco-editor", HTMLElement.prototype, "focus", (node, _args, focus) => {
-                        if (node === domNode) {
-                            return focus.apply(node);
-                        }
-                    });
-
-                    const ret = original.apply(that, args);
-
-                    undo!();
-
-                    return ret;
                 });
             });
 
@@ -218,23 +195,6 @@ export default new class Editor {
                 target: monaco.languages.typescript.ScriptTarget.ESNext,
                 allowNonTsExtensions: true
             });
-
-            // const libSource = `
-            //     interface Webpack {}
-
-            //     declare class BdApi {
-            //         constructor(name: string) {}
-
-            //         Webpack!: Webpack;
-            //         static Webpack!: Webpack;
-            //     }
-            // `;
-
-            // const libUri = "ts:filename/bdapi.d.ts";
-            // monaco.languages.typescript.javascriptDefaults.addExtraLib(libSource, libUri);
-            // // When resolving definitions and references, the editor will try to use created models.
-            // // Creating a model for the library allows "peek definition/references" commands to work with the library.
-            // monaco.editor.createModel(libSource, "typescript", monaco.Uri.parse(libUri));
         }
         catch (e) {
             Logger.error("Editor", "Failed to load monaco editor", e);

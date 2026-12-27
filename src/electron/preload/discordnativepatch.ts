@@ -27,10 +27,9 @@ function getSetting(category: string, key: string) {
 const {exposeInMainWorld} = electron.contextBridge;
 
 // Hold the listeners
-let /** @type {Function} */ onOpened: () => void, /** @type {Function} */ onClosed: () => void;
+let onOpened: () => void, onClosed: () => void;
 
 let isOpen = false;
-/** @type {boolean} */
 let patchDevtoolsCallbacks: boolean = getSetting("developer", "devToolsWarning");
 if (typeof patchDevtoolsCallbacks !== "boolean") patchDevtoolsCallbacks = false;
 
@@ -38,10 +37,6 @@ const contextBridge = {
     ...electron.contextBridge,
     exposeInMainWorld(apiKey: string, api: any) {
         if (apiKey === "DiscordNative") {
-            // On macOS check if native frame is enabled
-            // every other os say false
-            api.window.USE_OSX_NATIVE_TRAFFIC_LIGHTS = process.platform === "darwin" && process.env.BETTERDISCORD_IN_APP_TRAFFIC_LIGHTS === "false";
-
             api.window.setDevtoolsCallbacks(
                 () => {
                     isOpen = true;
@@ -104,7 +99,12 @@ class DiscordNativePatch {
     static patch() {
         const electronPath = require.resolve("electron");
         delete require.cache[electronPath]!.exports; // If it didn't work, try to delete existing
-        require.cache[electronPath]!.exports = {...electron, contextBridge}; // Try to assign again after deleting
+        require.cache[electronPath]!.exports = new Proxy(electron, {
+            get(target, p, receiver) {
+                if (p === "contextBridge") return contextBridge;
+                return Reflect.get(target, p, receiver);
+            },
+        }); // Try to assign again after deleting
     }
 
     static init() {

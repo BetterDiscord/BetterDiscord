@@ -1,1 +1,552 @@
-{}
+{
+    "Panels": {
+        "plugins": "Įskiepiai",
+        "themes": "Temos",
+        "customcss": "Pasirinktinis CSS",
+        "updates": "Atnaujinimai"
+    },
+    "Collections": {
+        "settings": {
+            "name": "Nustatymai",
+            "general": {
+                "name": "Bendrieji",
+                "voiceDisconnect": {
+                    "name": "Balso atjungimas",
+                    "note": "Atsijungti nuo balso serverio užveriant „Discord“."
+                },
+                "showToasts": {
+                    "name": "Iškylantieji pranešimai",
+                    "note": "Rodo mažą pranešimą apie svarbią informaciją."
+                },
+                "mediaKeys": {
+                    "name": "Išjungti medijos klavišus",
+                    "note": "Užkirta kelią „Discord“ perimti jūsų medijos klavišus po vaizdo įrašo paleidimo."
+                },
+                "themeAttributes": {
+                    "name": "Temos atributai",
+                    "note": "Prideda atributus įvairiems elementams, kad palengvintų temų kūrimą."
+                },
+                "notificationPosition": {
+                    "name": "Pranešimas",
+                    "note": "Leidžia pasirinkti, kur norite, kad būtų rodomi pranešimai."
+                },
+                "notificationEnabled": {
+                    "name": "Rodyti pranešimus",
+                    "note": "Užkerta kelią arba leidžia rodyti pranešimus ekrane."
+                }
+            },
+            "store": {
+                "name": "Priedų parduotuvė",
+                "alwaysEnable": {
+                    "name": "Visada įjungti",
+                    "note": "Kai įjungta pagal numatytuosius, per priedų parduotuvę atsisiųsti priedai bus įjungti."
+                },
+                "addonEmbeds": {
+                    "name": "Priedų įterpimai",
+                    "note": "Įterpia priedų parduotuvės korteles į pokalbį."
+                }
+            },
+            "window": {
+                "name": "Langų nuostatos",
+                "removeMinimumSize": {
+                    "name": "Šalinti mažiausią dydį",
+                    "note": "Pašalina „Discord“ priverstinį mažąjį lango dydį (800x500)."
+                },
+                "transparency": {
+                    "name": "Įjungti skaidrumą",
+                    "note": "Įjungia pagrindinio lango permatomumą (reikia iš naujo paleisti)."
+                },
+                "frame": {
+                    "name": "Langų rėmelis",
+                    "note": "Prideda operacinės sistemos lango rėmelį prie pagrindinio lango."
+                },
+                "roundedCorners": {
+                    "name": "Apvalinti kampai",
+                    "note": "Ar berėmelio lango kampai turėtų būti suapvalinti."
+                },
+                "acceptFirstMouse": {
+                    "name": "Priimti pirmąjį pelės paspaudimą",
+                    "note": "Ar paspaudus neaktyvų langą taip pat bus perkelta į internetinį turinį."
+                },
+                "vibrancy": {
+                    "name": "Ryškumas",
+                    "note": "Pridėti tam tikrą ryškumo efektą langui.",
+                    "options": {
+                        "none": "Nė vieno",
+                        "titlebar": "Pavadinimo juosta",
+                        "selection": "Pasirinkimas",
+                        "menu": "Meniu",
+                        "popover": "Iškylantysis langelis",
+                        "sidebar": "Šoninė juosta",
+                        "header": "Antraštė",
+                        "sheet": "Lapas",
+                        "window": "Langas",
+                        "hud": "Informacinis ekranas (HUD)",
+                        "fullscreen-ui": "Viso ekrano NS",
+                        "tooltip": "Patarimas",
+                        "content": "Turinys",
+                        "under-window": "Po lango",
+                        "under-page": "Po puslapio"
+                    }
+                },
+                "visualEffectState": {
+                    "name": "Vaizdinių efektų būsena",
+                    "note": "Nurodyti, kaip medžiagos išvaizda turėtų atspindėti lango veiklos būseną.",
+                    "options": {
+                        "followWindow": "Sekti langą",
+                        "active": "Aktyvus",
+                        "inactive": "Neaktyvus"
+                    }
+                },
+                "backgroundMaterial": {
+                    "name": "Fono medžiaga",
+                    "note": "Nustatyti sistemos pieštą lango fono medžiagą, įskaitant tą, kuri yra už nekliento programos srities.",
+                    "options": {
+                        "auto": "Automatinis",
+                        "none": "Nieko",
+                        "mica": "Žėrutis",
+                        "acrylic": "Akrilinė",
+                        "tabbed": "Su kortelėmis"
+                    }
+                }
+            },
+            "addons": {
+                "name": "Priedų tvarkytuvė",
+                "addonErrors": {
+                    "name": "Rodyti priedų klaidas",
+                    "note": "Rodo modalinį langą su įskiepio \/ temos klaidomis."
+                },
+                "editAction": {
+                    "name": "Redagavimo veiksmas",
+                    "note": "Kur redaguojant rodomi įskiepiai ir temos.",
+                    "options": {
+                        "detached": "Atskiras langas",
+                        "external": "Išorinis langas",
+                        "system": "Sistemos rengyklė"
+                    }
+                },
+                "checkForUpdates": {
+                    "name": "Automatiškai tikrinti dėl atnaujinimų",
+                    "note": "Periodiškai patikrina priedų ir pagrindinės „BetterDiscord (BD)“ atnaujinimus."
+                },
+                "updateInterval": {
+                    "name": "Atnaujinimų tikrinimo intervalas",
+                    "note": "Kiek dažnai tikrinti priedų \/ pagrindinės atnaujinimus."
+                }
+            },
+            "customcss": {
+                "name": "Pasirinktinis CSS",
+                "customcss": {
+                    "name": "Pasirinktinis CSS",
+                    "note": "Įjungia pasirinktinio CSS kortelę"
+                },
+                "liveUpdate": {
+                    "name": "Tiesioginis atnaujinimas",
+                    "note": "Atnaujina CSS, kol rašote."
+                },
+                "startDetached": {
+                    "name": "Pradėti atskirai",
+                    "note": "Paspaudus pasirinktinio CSS kortelę, rengyklė atsiveria atskirame lange."
+                },
+                "nativeOpen": {
+                    "name": "Atverti vietiniame rengyklėje",
+                    "note": "Paspaudus pasirinktinio CSS kortelę, jūsų pasirinktinis CSS atsiveria vietiniame rengyklėje."
+                },
+                "openAction": {
+                    "name": "Rengyklės vieta",
+                    "note": "",
+                    "options": {
+                        "settings": "",
+                        "detached": "",
+                        "external": "",
+                        "system": ""
+                    }
+                }
+            },
+            "developer": {
+                "name": "",
+                "debuggerHotkey": {
+                    "name": "",
+                    "note": ""
+                },
+                "reactDevTools": {
+                    "name": "",
+                    "note": ""
+                },
+                "inspectElement": {
+                    "name": "",
+                    "note": ""
+                },
+                "devToolsWarning": {
+                    "name": "",
+                    "note": ""
+                },
+                "debugLogs": {
+                    "name": "",
+                    "note": ""
+                },
+                "devTools": {
+                    "name": "",
+                    "note": ""
+                },
+                "webpackSourceViewer": {
+                    "name": "",
+                    "note": ""
+                }
+            },
+            "editor": {
+                "name": "Rengyklės parinktys",
+                "theme": {
+                    "name": "Tema",
+                    "note": "",
+                    "options": {
+                        "system": "",
+                        "vs-dark": "",
+                        "vs": "",
+                        "hc-black": "",
+                        "hc-light": ""
+                    }
+                },
+                "lineNumbers": {
+                    "name": "",
+                    "note": ""
+                },
+                "fontSize": {
+                    "name": "",
+                    "note": ""
+                },
+                "minimap": {
+                    "name": "",
+                    "note": ""
+                },
+                "hover": {
+                    "name": "",
+                    "note": ""
+                },
+                "quickSuggestions": {
+                    "name": "",
+                    "note": ""
+                },
+                "insertSpaces": {
+                    "name": "",
+                    "note": ""
+                },
+                "tabSize": {
+                    "name": "",
+                    "note": ""
+                },
+                "renderWhitespace": {
+                    "name": "",
+                    "note": "",
+                    "options": {
+                        "all": "",
+                        "none": "",
+                        "selection": ""
+                    }
+                },
+                "alwaysOnTop": {
+                    "name": "",
+                    "note": ""
+                }
+            }
+        }
+    },
+    "Addons": {
+        "title": "",
+        "byline": "",
+        "openFolder": {
+            "plugin": "",
+            "theme": ""
+        },
+        "openStore": {
+            "plugin": "",
+            "theme": ""
+        },
+        "storeMessage": {
+            "plugin": "",
+            "theme": ""
+        },
+        "store": "",
+        "viewInstalled": {
+            "plugin": "",
+            "theme": ""
+        },
+        "reload": "",
+        "addonSettings": "",
+        "website": "",
+        "source": "",
+        "invite": "",
+        "donate": "",
+        "patreon": "",
+        "name": "",
+        "author": "",
+        "version": "",
+        "added": "",
+        "modified": "",
+        "releaseDate": "",
+        "lastUpdated": "",
+        "isEnabled": "",
+        "popularity": "",
+        "isInstalled": "",
+        "downloads": "",
+        "likes": "",
+        "listView": "",
+        "gridView": "",
+        "enableAll": "",
+        "disableAll": "",
+        "enableAllWarning": {
+            "plugin": "",
+            "theme": ""
+        },
+        "search": {
+            "plugin": {
+                "one": "",
+                "few": "",
+                "many": "",
+                "other": ""
+            },
+            "theme": {
+                "one": "",
+                "few": "",
+                "many": "",
+                "other": ""
+            }
+        },
+        "results": {
+            "one": "",
+            "few": "",
+            "many": "",
+            "other": ""
+        },
+        "editAddon": "",
+        "deleteAddon": "",
+        "downloadAddon": "",
+        "confirmDelete": "",
+        "confirmationText": "",
+        "enabled": "",
+        "disabled": "",
+        "couldNotEnable": "",
+        "couldNotDisable": "",
+        "couldNotStart": "",
+        "couldNotStop": "",
+        "settingsError": "",
+        "methodError": "",
+        "unknownAuthor": "",
+        "noDescription": "",
+        "noSettings": "",
+        "isDisabled": "",
+        "alreadyExists": {
+            "plugin": "",
+            "theme": ""
+        },
+        "metaError": "",
+        "missingNameData": "",
+        "metaNotFound": "",
+        "compileError": "",
+        "wasUnloaded": "",
+        "blankSlateHeader": {
+            "plugin": "",
+            "theme": ""
+        },
+        "blankSlateMessage": {
+            "plugin": "",
+            "theme": ""
+        },
+        "blankSlateHeaderGeneric": "",
+        "blankSlateMessageGeneric": "",
+        "wasLoaded": "",
+        "failedToDownload": {
+            "plugin": "",
+            "theme": ""
+        },
+        "successfullyDownload": "",
+        "alreadyInstalled": "",
+        "failedToFetch": "",
+        "new": "",
+        "updated": "",
+        "downloadCount": {
+            "one": "",
+            "few": "",
+            "many": "",
+            "other": ""
+        },
+        "likeCount": {
+            "one": "",
+            "few": "",
+            "many": "",
+            "other": ""
+        },
+        "tags": "",
+        "preview": "",
+        "official": "",
+        "manyEnabled": {
+            "plugin": {
+                "one": "",
+                "few": "",
+                "many": "",
+                "other": ""
+            },
+            "theme": {
+                "one": "",
+                "few": "",
+                "many": "",
+                "other": ""
+            }
+        }
+    },
+    "CustomCSS": {
+        "confirmationText": "",
+        "update": "",
+        "save": "",
+        "openNative": "",
+        "openDetached": "",
+        "settings": "",
+        "editorTitle": "",
+        "cssInstallSuccess": "",
+        "cssInstalled": "",
+        "cssInstallError": "",
+        "cssReverted": "",
+        "cssReverting": "",
+        "cssKept": "",
+        "cssIsDetached": ""
+    },
+    "Modals": {
+        "confirmAction": "",
+        "installCss": "",
+        "addonCrashed": "",
+        "okay": "",
+        "done": "",
+        "cancel": "",
+        "nevermind": "",
+        "close": "",
+        "name": "",
+        "message": "",
+        "error": "",
+        "addonErrors": "",
+        "restartRequired": "",
+        "restartNow": "",
+        "restartLater": "",
+        "additionalInfo": "",
+        "restartPrompt": "",
+        "changelog": "",
+        "debuglog": "",
+        "automaticallyEnable": ""
+    },
+    "Sorting": {
+        "sortBy": "",
+        "order": "",
+        "ascending": "",
+        "descending": ""
+    },
+    "WindowPrefs": {
+        "enabledInfo": "",
+        "disabledInfo": ""
+    },
+    "Toasts": {
+        "recoveryFailed": ""
+    },
+    "Updater": {
+        "updateFailed": "",
+        "updateFailedMessage": "",
+        "updateSuccessful": "",
+        "updateAvailable": "",
+        "viewUpdates": "",
+        "addonUpdaterNotificationTitle": "",
+        "addonUpdatesAvailable": {
+            "plugin": {
+                "one": "",
+                "few": "",
+                "many": "",
+                "other": ""
+            },
+            "theme": {
+                "one": "",
+                "few": "",
+                "many": "",
+                "other": ""
+            }
+        },
+        "addonUpdated": "",
+        "addonUpdateFailed": "",
+        "checking": "",
+        "finishedChecking": "",
+        "checkForUpdates": "",
+        "updateAll": "",
+        "noUpdatesAvailable": "",
+        "versionAvailable": "Versija {{version}} dabar pasiekiamas.",
+        "upToDateBlankslate": {
+            "plugin": "",
+            "theme": ""
+        },
+        "updateButton": "Atnaujinti!"
+    },
+    "Settings": {
+        "customColor": "Pasirinktinė spalva",
+        "resetSettings": "",
+        "resetSettingsWarning": ""
+    },
+    "Socials": {
+        "twitter": "Sekite mus!",
+        "github": "Duokite žvaigždutę mums!"
+    },
+    "Paginator": {
+        "back": "",
+        "next": ""
+    },
+    "Recovery": {
+        "button": "",
+        "suspect": "",
+        "report": "",
+        "safeMode": "",
+        "joinSupport": ""
+    },
+    "ErrorBoundary": {
+        "title": "",
+        "description": {
+            "default": "",
+            "named": "",
+            "keybind": "",
+            "namedKeybind": ""
+        },
+        "short": {
+            "default": "",
+            "named": ""
+        },
+        "retry": "",
+        "copy": "",
+        "copied": ""
+    },
+    "KeyboardShortcut": {
+        "command": "",
+        "option": "",
+        "shift": "",
+        "control": ""
+    },
+    "Table": {
+        "search": "",
+        "noMatches": "",
+        "none": "",
+        "duplicate": "",
+        "delete": "",
+        "emptyTitle": "",
+        "emptyBody": "",
+        "add": "",
+        "rowActions": "",
+        "reorder": "",
+        "actionsFor": "Veiksmai eilutei {{index}}",
+        "remove": "Šalinti {{name}}",
+        "count": "{{count}} {{name}}",
+        "item": {
+            "one": "elementas",
+            "few": "elementai",
+            "many": "elemento",
+            "other": "elementų"
+        },
+        "selected": {
+            "one": "{{count}} pasirinktas",
+            "few": "{{count}} pasirinkti",
+            "many": "{{count}} pasirinkta",
+            "other": "{{count}} pasirinkta"
+        }
+    }
+}

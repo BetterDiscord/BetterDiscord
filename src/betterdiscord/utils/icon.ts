@@ -1,7 +1,7 @@
-import React from "react";
+import React, {memo} from "react";
 import type {LucideIcon, LucideProps} from "lucide-react";
 
-export type DiscordProps = {
+export type DiscordIconProps = {
     color?: string;
     className?: string;
 } & ({
@@ -12,9 +12,8 @@ export type DiscordProps = {
     height: React.CSSProperties["height"];
 });
 
-export type DiscordIcon = React.ComponentType<DiscordProps>;
+export type DiscordIcon = React.ComponentType<DiscordIconProps>;
 
-// BdApi.Webpack.getModule(m => m.refresh_sm);
 const sizes = <const>{
     xxs: 12,
     xs: 16,
@@ -25,14 +24,14 @@ const sizes = <const>{
     refresh_sm: 20
 };
 
-type LucideMiddleware = (props: LucideProps, passedProps: DiscordProps) => LucideProps;
-type DiscordMiddleware = (props: DiscordProps, passedProps: LucideProps) => DiscordProps;
+type LucideMiddleware = (props: LucideProps, passedProps: DiscordIconProps) => LucideProps;
+type DiscordMiddleware = (props: DiscordIconProps, passedProps: LucideProps) => DiscordIconProps;
 
 type LucideToDiscord = (lucide: LucideIcon, middleWare?: LucideMiddleware) => DiscordIcon;
 type DiscordToLucide = (lucide: DiscordIcon, middleWare?: DiscordMiddleware) => LucideIcon;
 
 // TODO: Extend for all discord icon prop types
-export const lucideToDiscordIcon: LucideToDiscord = (lucide, middleWare = v => v) => (
+export const lucideToDiscordIcon: LucideToDiscord = (lucide, middleWare = v => v) => memo(
     (props) => React.createElement(lucide, middleWare({
         size: sizes[props.size || "md"],
         className: props.className,
@@ -40,7 +39,7 @@ export const lucideToDiscordIcon: LucideToDiscord = (lucide, middleWare = v => v
     }, props))
 );
 
-export const discordIconToLucide: DiscordToLucide = (discord, middleWare = v => v) => (
+export const discordIconToLucide: DiscordToLucide = (discord, middleWare = v => v) => memo(
     (props) => React.createElement(discord, middleWare({
         size: "custom",
         width: props.size,

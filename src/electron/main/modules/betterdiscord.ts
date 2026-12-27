@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import electron, {BrowserWindow} from "electron";
+import electron, {BrowserWindow, systemPreferences} from "electron";
 import {spawn} from "child_process";
 
 import ReactDevTools from "./reactdevtools";
@@ -11,10 +11,12 @@ const appPath = electron.app.getAppPath();
 const buildInfoFile = path.resolve(appPath, "..", "build_info.json");
 
 // Locate data path to find transparency settings
-let bdFolder = "";
+export let bdFolder = "";
 if (process.platform === "win32" || process.platform === "darwin") bdFolder = path.join(electron.app.getPath("userData"), "..");
 else bdFolder = process.env.XDG_CONFIG_HOME ? process.env.XDG_CONFIG_HOME : path.join(process.env.HOME!, ".config"); // This will help with snap packages eventually
 bdFolder = path.join(bdFolder, "BetterDiscord") + "/";
+
+const BD_ACCENT_COLOR = "#3E82E5";
 
 let hasCrashed = false;
 export default class BetterDiscord {
@@ -38,6 +40,54 @@ export default class BetterDiscord {
         }
     }
 
+    static clientModCompatibility = class ClientModCompatibility {
+        private static _settings: Record<string, any> | undefined = undefined;
+
+        private static getJSON() {
+            if (this._settings) return this._settings;
+
+            try {
+                // eslint-disable-next-line @typescript-eslint/no-require-imports
+                const buildInfo = require(buildInfoFile);
+                const settingsFile = path.resolve(bdFolder, "data", buildInfo.releaseChannel, "clientModCompatibility.json");
+
+                return this._settings = JSON.parse(fs.readFileSync(settingsFile, "utf-8"));
+            }
+            catch {
+                return this._settings = {};
+            }
+        }
+
+        private static writeJSON() {
+            try {
+                // eslint-disable-next-line @typescript-eslint/no-require-imports
+                const buildInfo = require(buildInfoFile);
+                const settingsFile = path.resolve(bdFolder, "data", buildInfo.releaseChannel, "clientModCompatibility.json");
+
+                fs.writeFileSync(settingsFile, JSON.stringify(this.getJSON()));
+            }
+            catch {/* empty */}
+        }
+
+        public static shouldShow(): boolean {
+            return this.getJSON().shouldShow ?? true;
+        }
+
+        public static allowPreloadOverride(): boolean {
+            return this.getJSON().allowPreloadOverride ?? false;
+        }
+
+        public static stopShowing() {
+            this.getJSON().shouldShow = false;
+            this.writeJSON();
+        }
+
+        public static setAllowPreloadOverride(allowPreloadOverride: boolean = false) {
+            this.getJSON().allowPreloadOverride = allowPreloadOverride;
+            this.writeJSON();
+        }
+    };
+
     static ensureDirectories() {
         const dataFolder = path.join(bdFolder, "data");
         if (!fs.existsSync(bdFolder)) fs.mkdirSync(bdFolder);
@@ -51,6 +101,8 @@ export default class BetterDiscord {
     }
 
     static async injectRenderer(browserWindow: BrowserWindow) {
+        if (hasCrashed) return;
+
         const location = path.join(__dirname, "betterdiscord.js");
         if (!fs.existsSync(location)) return; // TODO: cut a fatal log
         const content = fs.readFileSync(location).toString();
@@ -70,8 +122,23 @@ export default class BetterDiscord {
         if (!success) return; // TODO: cut a fatal log
     }
 
-    static setup(browserWindow: BrowserWindow) {
+    private static getAccentColor() {
+        if (process.env.BD_ACCENT_COLOR) return process.env.BD_ACCENT_COLOR;
 
+        try {
+            const hex = systemPreferences.getAccentColor();
+            if (!hex) return BD_ACCENT_COLOR;
+
+            // Docs state this doesnt return with # but it does (for me?)
+            if (hex[0] === "#") return hex;
+            return `#${hex}`;
+        }
+        catch {
+            return BD_ACCENT_COLOR;
+        }
+    }
+
+    static setup(browserWindow: BrowserWindow) {
         // Setup some useful vars to avoid blocking IPC calls
         try {
             // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -82,15 +149,35 @@ export default class BetterDiscord {
         }
 
         // @ts-expect-error adding new property, don't want to override object
-        process.env.DISCORD_PRELOAD = browserWindow.__originalPreload;
+        process.env.BD_DISCORD_PRELOAD = browserWindow.__originalPreload;
         process.env.DISCORD_APP_PATH = appPath;
         process.env.DISCORD_USER_DATA = electron.app.getPath("userData");
         process.env.BETTERDISCORD_DATA_PATH = bdFolder;
 
+        let promise: Promise<string>;
+        let isAwaiting = false;
+
+        const onChange = async () => {
+            if (isAwaiting) return;
+
+            isAwaiting = true;
+
+            await browserWindow.webContents.removeInsertedCSS(await promise);
+
+            isAwaiting = false;
+
+            promise = browserWindow.webContents.insertCSS(`:root { --os-accent-color: ${this.getAccentColor()}; }`);
+        };
+
+        systemPreferences.on("accent-color-changed", onChange);
+        browserWindow.once("closed", () => systemPreferences.off("accent-color-changed", onChange));
+
         // When DOM is available, pass the renderer over the wall
         browserWindow.webContents.on("dom-ready", () => {
-            // Temporary fix for new canary/ptb changes
-            if (!hasCrashed) return setTimeout(() => this.injectRenderer(browserWindow), 1000);
+            if (!hasCrashed) {
+                promise = browserWindow.webContents.insertCSS(`:root { --os-accent-color: ${this.getAccentColor()}; }`);
+                return;
+            }
 
             // If a previous crash was detected, show a message explaining why BD isn't there
             electron.dialog.showMessageBox({
@@ -172,17 +259,13 @@ Object.defineProperty(global, "appSettings", {
             setting.set("MIN_HEIGHT", 0);
         }
         else {
-            setting.set("MIN_WIDTH", 940);
+            setting.set("MIN_WIDTH", 800);
             setting.set("MIN_HEIGHT", 500);
         }
-        delete global.appSettings;
-        global.appSettings = setting;
+
+        delete (global as any).appSettings;
+        (global as any).appSettings = setting;
     },
     configurable: true,
     enumerable: false
 });
-
-declare global {
-    // eslint-disable-next-line no-var
-    var appSettings: any;
-}

@@ -1,43 +1,63 @@
-import React from "@modules/react";
+import React, {useLayoutEffect, useRef} from "react";
 import DiscordModules from "@modules/discordmodules";
 import Settings from "@stores/settings";
 import EditorStore from "@stores/editor";
 import Editor from "@modules/editor";
 
-import Button from "../base/button";
+import Button, {type ButtonProps} from "../base/button";
 import Flex from "../base/flex";
 import Switch from "../settings/components/switch";
 import Text from "@ui/base/text";
 import {useStateFromStores} from "@ui/hooks";
-import {useLayoutEffect, useRef} from "react";
+import {getModule} from "@webpack";
 
 import type {editor as MonacoEditor} from "monaco-editor";
 import {Braces, CircleX, Info, TriangleAlert} from "lucide-react";
+import clsx from "clsx";
 
 type IStandaloneCodeEditor = MonacoEditor.IStandaloneCodeEditor;
 type IStandaloneEditorConstructionOptions = MonacoEditor.IStandaloneEditorConstructionOptions;
 
-const {useState, useCallback, useEffect, forwardRef, useMemo, useImperativeHandle} = React;
+const {useState, useCallback, useEffect, useMemo, useImperativeHandle} = React;
 
 
 const languages = ["abap", "abc", "actionscript", "ada", "apache_conf", "asciidoc", "assembly_x86", "autohotkey", "batchfile", "bro", "c_cpp", "c9search", "cirru", "clojure", "cobol", "coffee", "coldfusion", "csharp", "csound_document", "csound_orchestra", "csound_score", "css", "curly", "d", "dart", "diff", "dockerfile", "dot", "drools", "dummy", "dummysyntax", "eiffel", "ejs", "elixir", "elm", "erlang", "forth", "fortran", "ftl", "gcode", "gherkin", "gitignore", "glsl", "gobstones", "golang", "graphqlschema", "groovy", "haml", "handlebars", "haskell", "haskell_cabal", "haxe", "hjson", "html", "html_elixir", "html_ruby", "ini", "io", "jack", "jade", "java", "javascript", "json", "jsoniq", "jsp", "jssm", "jsx", "julia", "kotlin", "latex", "less", "liquid", "lisp", "livescript", "logiql", "lsl", "lua", "luapage", "lucene", "makefile", "markdown", "mask", "matlab", "maze", "mel", "mushcode", "mysql", "nix", "nsis", "objectivec", "ocaml", "pascal", "perl", "pgsql", "php", "pig", "powershell", "praat", "prolog", "properties", "protobuf", "python", "r", "razor", "rdoc", "red", "rhtml", "rst", "ruby", "rust", "sass", "scad", "scala", "scheme", "scss", "sh", "sjs", "smarty", "snippets", "soy_template", "space", "sql", "sqlserver", "stylus", "svg", "swift", "tcl", "tex", "text", "textile", "toml", "tsx", "twig", "typescript", "vala", "vbscript", "velocity", "verilog", "vhdl", "wollok", "xml", "xquery", "yaml", "django"];
 
-function makeButton(button: any, value: any) {
+interface BaseControl {
+    side?: "left" | "right";
+    label: React.ReactNode;
+}
+
+interface SwitchControl extends BaseControl {
+    type: "boolean";
+    checked: boolean;
+    onChange?(newValue?: boolean): void;
+}
+
+type ButtonControl = Omit<ButtonProps, "onClick"> & BaseControl & {
+    type?: "button";
+    tooltip?: string;
+    onClick?(event: React.MouseEvent, value?: string): void;
+};
+
+export type Control = SwitchControl | ButtonControl;
+
+function makeButton(button: ButtonControl, value: () => string | undefined) {
     return <DiscordModules.Tooltip color="primary" position="top" text={button.tooltip}>
         {props => {
-            return <Button {...props} aria-label={button.tooltip} size={Button.Sizes.ICON} look={Button.Looks.BLANK} onClick={(event) => {button.onClick(event, value?.());}}>{button.label}</Button>;
+            return <Button {...props} aria-label={button.tooltip} size={Button.Sizes.ICON} look={Button.Looks.BLANK} onClick={(event) => {button.onClick?.(event, value?.());}}>{button.label}</Button>;
         }}
     </DiscordModules.Tooltip>;
 }
 // <Switch disabled={disabled} checked={isEnabled} onChange={onChange} />
-function makeSwitch(control: any) {
+function makeSwitch(control: SwitchControl) {
     return <Flex align={Flex.Align.CENTER} style={{gap: "10px"}}>
         <Text>{control.label}</Text>
         <Switch onChange={control.onChange} value={control.checked} />
     </Flex>;
 }
 
-function buildControl(value: boolean | any, control: boolean | any) {
+function buildControl(value: () => string | undefined, control: Control) {
     if (control.type == "boolean") return makeSwitch(control);
     return makeButton(control, value);
 }
@@ -46,13 +66,83 @@ interface Props {
     value: string;
     language?: string;
     id?: string;
-    controls: any[]; // TODO: proper typing when refactoring
+    controls: Control[];
     onChange: (c: string) => void;
+    className?: string;
+    ref?: React.Ref<EditorRef>;
 }
 
-export default forwardRef(function CodeEditor({value, language: requestedLang = "css", id = "bd-editor", controls = [], onChange: notifyParent}: Props, editorRef) {
+export interface EditorRef {
+    resize: () => void;
+    value: string;
+    node: HTMLDivElement | null;
+}
+
+interface LockStack {
+    add(uid: string, setEnabled: (enabled: boolean) => void): void;
+    remove(uid: string): void;
+    current(): {uid: string;} | undefined;
+}
+
+const LockStack = getModule<LockStack>(m => Array.isArray(m?.locks) && typeof m?.toggleLayer === "function", {
+    searchExports: true,
+    firstId: 557361,
+    cacheId: "core-editor-lockstack"
+});
+
+let layerId = 0;
+
+function useFocusLayer(ref: React.RefObject<HTMLDivElement | null>) {
+    useEffect(() => {
+        const node = ref.current?.closest(".floating-window");
+        if (!node || !LockStack) return;
+
+        const uid = `bd-editor-window-${layerId++}`;
+        let active = false;
+
+        const activate = () => {
+            if (LockStack.current()?.uid === uid) return;
+            if (active) LockStack.remove(uid);
+            LockStack.add(uid, () => {});
+            active = true;
+        };
+
+        const deactivate = () => {
+            if (!active) return;
+            LockStack.remove(uid);
+            active = false;
+        };
+
+        const onInteraction = (event: Event) => {
+            if (node.contains(event.target as Node)) activate();
+            else if (event.type === "focusin") deactivate();
+        };
+
+        document.addEventListener("pointerdown", onInteraction, true);
+        document.addEventListener("focusin", onInteraction, true);
+
+        if (node.contains(document.activeElement)) activate();
+
+        return () => {
+            document.removeEventListener("pointerdown", onInteraction, true);
+            document.removeEventListener("focusin", onInteraction, true);
+            deactivate();
+        };
+    }, [ref]);
+}
+
+export default function CodeEditor({
+    value,
+    language: requestedLang = "css",
+    id = "bd-editor",
+    controls = [],
+    onChange: notifyParent,
+    className,
+    ref: editorRef
+}: Props) {
     const ref = useRef<HTMLDivElement>(null);
     const windowRef = useRef<HTMLDivElement>(null);
+    useFocusLayer(windowRef);
 
     const language = useMemo(() => {
         const requested = requestedLang.toLowerCase().replace(/ /g, "_");
@@ -83,7 +173,8 @@ export default forwardRef(function CodeEditor({value, language: requestedLang = 
         return {
             resize,
             get value() {return editor!.getValue();},
-            set value(newValue) {editor!.setValue(newValue);}
+            set value(newValue) {editor!.setValue(newValue);},
+            get node() {return windowRef.current;}
         };
     }, [editor, resize]);
 
@@ -160,7 +251,6 @@ export default forwardRef(function CodeEditor({value, language: requestedLang = 
             });
 
             const monacoEditor = window.monaco.editor.create(node, getOptions());
-
             setEditor(monacoEditor);
 
             monacoEditor.onDidChangeCursorSelection(() => {
@@ -180,7 +270,7 @@ export default forwardRef(function CodeEditor({value, language: requestedLang = 
                 const foreground = styles.getPropertyValue("--vscode-foreground");
                 const tableColumnsBorder = styles.getPropertyValue("--vscode-tree-tableColumnsBorder");
 
-                let container = windowRef.current!.parentElement!.parentElement;
+                let container = windowRef.current?.parentElement?.parentElement;
                 if (!container || !container.classList.contains("floating-window")) container = windowRef.current!;
 
                 if (container) {
@@ -242,7 +332,7 @@ export default forwardRef(function CodeEditor({value, language: requestedLang = 
     const controlsLeft = controls.filter(c => c.side != "right").map(buildControl.bind(null, () => editor?.getValue()));
     const controlsRight = controls.filter(c => c.side == "right").map(buildControl.bind(null, () => editor?.getValue()));
 
-    return <div id="bd-editor-panel" className={theme} ref={windowRef}>
+    return <div id="bd-editor-panel" className={clsx(theme, className)} ref={windowRef}>
         <div id="bd-editor-controls">
             <div className="controls-section controls-left">
                 {controlsLeft}
@@ -314,4 +404,4 @@ export default forwardRef(function CodeEditor({value, language: requestedLang = 
             </div>
         )}
     </div>;
-});
+};

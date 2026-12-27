@@ -1,13 +1,13 @@
-import type {Webpack} from "discord";
+import type {Webpack} from "@typed/discord";
 import {webpackRequire} from "./require";
 
-function assign<T extends Webpack.Filter | Webpack.ExportedOnlyFilter>(filter: T, args: any) {
+function assign<T extends Webpack.ModuleFilter | Webpack.ExportedOnlyFilter>(filter: T, args: any) {
     return Object.assign(filter, {
         [Symbol.for("BetterDiscord.Filter")]: args
     });
 }
 
-export function byKeys(props: string[], filter: Webpack.ExportedOnlyFilter = m => m): Webpack.ExportedOnlyFilter {
+export function byKeys(props: readonly string[], filter: Webpack.ExportedOnlyFilter = m => m): Webpack.ExportedOnlyFilter {
     return assign(module => {
         if (!module) return false;
         if (typeof (module) !== "object" && typeof (module) !== "function") return false;
@@ -23,7 +23,7 @@ export function byKeys(props: string[], filter: Webpack.ExportedOnlyFilter = m =
     });
 }
 
-export function byPrototypeKeys(fields: string[], filter: Webpack.ExportedOnlyFilter = m => m): Webpack.ExportedOnlyFilter {
+export function byPrototypeKeys(fields: readonly string[], filter: Webpack.ExportedOnlyFilter = m => m): Webpack.ExportedOnlyFilter {
     return assign(module => {
         if (!module) return false;
         if (typeof (module) !== "object" && typeof (module) !== "function") return false;
@@ -45,8 +45,12 @@ export function byRegex(search: RegExp, filter: Webpack.ExportedOnlyFilter = m =
         const method = filter(module);
         if (!method) return false;
         let methodString = "";
-        try {methodString = method.toString([]);}
-        catch {methodString = method.toString();}
+        try {
+            methodString = method.toString([]);
+        }
+        catch {
+            methodString = method.toString();
+        }
         return methodString.search(search) !== -1;
     }, {
         search,
@@ -54,7 +58,7 @@ export function byRegex(search: RegExp, filter: Webpack.ExportedOnlyFilter = m =
     });
 }
 
-export function bySource(...searches: Array<string | RegExp>): Webpack.Filter {
+export function bySource(...searches: Array<string | RegExp>): Webpack.ModuleFilter {
     const moduleCache = webpackRequire.m;
 
     return assign((_, module) => {
@@ -100,7 +104,9 @@ export function byStrings(...strings: string[]): Webpack.ExportedOnlyFilter {
 
             return true;
         }
-        catch {return false;}
+        catch {
+            return false;
+        }
     }, {
         strings
     });
@@ -122,9 +128,37 @@ export function byStoreName(name: string): Webpack.ExportedOnlyFilter {
     });
 }
 
+export function byDestructure(...properties: string[]): Webpack.ExportedOnlyFilter {
+    return assign(module => {
+        if (typeof module !== "function") return false;
+
+        const str = String(module);
+        let end = str.indexOf("}=");
+
+        while (end !== -1) {
+            const start = str.lastIndexOf("{", end);
+
+            if (start !== -1) {
+                const names = str
+                    .substring(start + 1, end)
+                    .split(",")
+                    .map(p => p.split(":")[0].split("=")[0].trim());
+
+                if (properties.every(p => names.includes(p))) return true;
+            }
+
+            end = str.indexOf("}=", end + 2);
+        }
+
+        return false;
+    }, {
+        properties
+    });
+}
+
 export function combine(...filters: Webpack.ExportedOnlyFilter[]): Webpack.ExportedOnlyFilter;
-export function combine(...filters: Array<Webpack.ExportedOnlyFilter | Webpack.Filter>): Webpack.Filter;
-export function combine(...filters: Webpack.Filter[]): Webpack.Filter {
+export function combine(...filters: Array<Webpack.ExportedOnlyFilter | Webpack.ModuleFilter>): Webpack.ModuleFilter;
+export function combine(...filters: Webpack.ModuleFilter[]): Webpack.ModuleFilter {
     return assign((exports, module, id) => {
         return filters.every(filter => filter(exports, module, id));
     }, {
@@ -133,8 +167,8 @@ export function combine(...filters: Webpack.Filter[]): Webpack.Filter {
 }
 
 export function not(filter: Webpack.ExportedOnlyFilter): Webpack.ExportedOnlyFilter;
-export function not(filter: Webpack.ExportedOnlyFilter | Webpack.Filter): Webpack.Filter;
-export function not(filter: Webpack.Filter): Webpack.Filter {
+export function not(filter: Webpack.ExportedOnlyFilter | Webpack.ModuleFilter): Webpack.ModuleFilter;
+export function not(filter: Webpack.ModuleFilter): Webpack.ModuleFilter {
     return assign((exports, module, id) => !filter(exports, module, id), {
         filter
     });

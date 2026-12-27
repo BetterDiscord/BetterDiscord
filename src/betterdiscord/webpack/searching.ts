@@ -1,15 +1,18 @@
-import type {Webpack} from "discord";
-import {getDefaultKey, makeException, shouldSkipModule, wrapFilter} from "./shared";
+import type {Webpack} from "@typed/discord";
+import {getDeclaration, getDefaultKey, makeException, shouldSkipModule, wrapModuleFilter} from "./shared";
 import {webpackRequire} from "./require";
 import WebpackCache from "./cache";
+import {mapObject} from "@utils/object";
 
-export function getMatched<T>(module: Webpack.Module<any>, filter: Webpack.Filter, options: Webpack.Options): T | undefined {
-    const {defaultExport = true, searchExports = false, searchDefault = true, raw = false} = options;
+export function getMatched<T>(module: Webpack.Module<any>, filter: Webpack.ModuleFilter, options: Webpack.Options): T | undefined {
+    const {defaultExport = true, searchExports = false, searchDefault = true, raw = false, withKey = false, map, mapDeclarations = false, mapExports = false} = options;
 
     if (shouldSkipModule(module.exports)) return;
 
     if (filter(module.exports, module, module.id)) {
-        return raw ? module as T : module.exports;
+        if (options.declarationFilter) return getDeclaration(module, options.declarationFilter, withKey);
+        if (map) return mapObject(mapDeclarations ? mapExports ? [module.exports, module.declarations] : module.declarations : module.exports, map) as T;
+        return raw ? module as T : withKey ? [module, "exports"] as T : module.exports;
     }
 
     if (!searchExports && !searchDefault) return;
@@ -26,18 +29,17 @@ export function getMatched<T>(module: Webpack.Module<any>, filter: Webpack.Filte
         if (shouldSkipModule(exported)) continue;
 
         if (filter(exported, module, module.id)) {
-            if (!defaultExport && defaultKey === key) {
-                return module.exports;
-            }
-
+            if (options.declarationFilter) return getDeclaration(module, options.declarationFilter, withKey);
+            if (map) return mapObject(raw ? module.exports : mapDeclarations ? mapExports ? [exported, module.declarations] : module.declarations : exported, map) as T;
             if (raw) return module as T;
-            return exported;
+            if (!defaultExport && defaultKey === key) return withKey ? [module, "exports"] as T : module.exports;
+            return withKey ? [module.exports, key] as T : exported;
         }
     }
 }
 
-export function getModule<T>(filter: Webpack.Filter, options: Webpack.Options = {}): T | undefined {
-    filter = wrapFilter(filter);
+export function getModule<T>(filter: Webpack.ModuleFilter, options: Webpack.Options = {}): T | undefined {
+    filter = wrapModuleFilter(filter);
 
     if (options.firstId) {
         const module = webpackRequire.c[options.firstId];
@@ -71,16 +73,14 @@ export function getModule<T>(filter: Webpack.Filter, options: Webpack.Options = 
         }
     }
 
-    // console.log("WEBPACK FAIL", arguments);
-
     if (options.fatal) throw makeException();
     return undefined;
 }
 
-export function getAllModules<T extends unknown[]>(filter: Webpack.Filter, options: Webpack.Options = {}): T {
-    const {defaultExport = true, searchExports = false, searchDefault = true, raw = false, fatal = false} = options;
+export function getAllModules<T extends unknown[]>(filter: Webpack.ModuleFilter, options: Webpack.Options = {}): T {
+    const {defaultExport = true, searchExports = false, searchDefault = true, raw = false, fatal = false, withKey = false, map, mapDeclarations, mapExports} = options;
 
-    filter = wrapFilter(filter);
+    filter = wrapModuleFilter(filter);
     const modules = [] as unknown as T;
 
     const webpackModules = Object.values(webpackRequire.c);
@@ -90,7 +90,16 @@ export function getAllModules<T extends unknown[]>(filter: Webpack.Filter, optio
         if (shouldSkipModule(module.exports)) continue;
 
         if (filter(module.exports, module, module.id)) {
-            modules.push(raw ? module : module.exports);
+            if (options.declarationFilter) {
+                const declared = getDeclaration(module, options.declarationFilter, withKey);
+                if (declared) modules.push(declared);
+            }
+            else if (map) {
+                modules.push(mapObject(mapDeclarations ? mapExports ? [module.exports, module.declarations] : module.declarations : module.exports, map));
+            }
+            else {
+                modules.push(raw ? module : withKey ? [module, "exports"] : module.exports);
+            }
         }
 
         if (!searchExports && !searchDefault) continue;
@@ -107,12 +116,20 @@ export function getAllModules<T extends unknown[]>(filter: Webpack.Filter, optio
             if (shouldSkipModule(exported)) continue;
 
             if (filter(exported, module, module.id)) {
-                if (!defaultExport && defaultKey === key) {
-                    modules.push(module.exports);
+                if (options.declarationFilter) {
+                    const declared = getDeclaration(module, options.declarationFilter, withKey);
+                    if (declared) modules.push(declared);
                     continue;
                 }
 
-                modules.push(raw ? module : exported);
+                if (!defaultExport && defaultKey === key) {
+                    if (map) modules.push(mapObject(mapDeclarations ? mapExports ? [module.exports, module.declarations] : module.declarations : module.exports, map));
+                    else modules.push(withKey ? [module, "exports"] : module.exports);
+                    continue;
+                }
+
+                if (map) modules.push(mapObject(raw ? module.exports : mapDeclarations ? mapExports ? [exported, module.declarations] : module.declarations : exported, map));
+                else modules.push(raw ? module : withKey ? [module.exports, key] : exported);
             }
         }
     }

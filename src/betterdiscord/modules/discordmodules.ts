@@ -1,23 +1,28 @@
-/**
- * A large list of known and useful webpack modules internal to Discord.
- *
- * @module DiscordModules
- * @version 0.0.3
- */
-
 import {memoize} from "@common/utils";
-import type {RemoteModule, GetClientInfo, UserAgentInfo, Dispatcher, InviteActions, SimpleMarkdown, ReactSpring} from "discord/modules";
+import type {RemoteModule, UserAgentInfo, Dispatcher, InviteActions, SimpleMarkdown, ReactSpring, MessageUtils, PromptToUpload, DiscordTooltip, SimpleMarkdownWrapper} from "@typed/discord/modules";
 import {Filters, getBulkKeyed, getByKeys, getBySource, getByStrings, getModule} from "@webpack";
 import type React from "react";
+import type {Fiber} from "react-reconciler";
 
 interface Modules {
     React: typeof React;
     ReactSpring: ReactSpring;
-    SimpleMarkdownWrapper: SimpleMarkdown;
+    SimpleMarkdown: SimpleMarkdown;
     Dispatcher: Dispatcher;
-    Tooltip: React.ComponentType<{color?: string; position?: string; text?: string; children: React.FunctionComponent;}>;
-    AccessibilityContext: React.Context<{reducedMotion: {enabled: false;};}>;
+    Tooltip: DiscordTooltip;
+    AccessibilityContext: React.Context<{reducedMotion: {enabled: boolean;};}>;
     ChannelActions: {selectPrivateChannel(id: string): void; selectVoiceChannel(a: any, b: any): void;};
+    LayerProvider: {
+        AppLayerContainer: React.ComponentType<{children: React.ReactNode;}>;
+        AppLayerProvider: React.ComponentType<{children: React.ReactNode;}>;
+        AppLayer: React.ComponentType<{children: React.ReactNode;}>;
+    }
+    ReactConciler: {
+        stack: React.ComponentType<{children: React.ReactNode;}>;
+        errorStack: (e: string) => string;
+        enqueueConcurrentRenderForLane?: (fiber: Fiber, lane: number) => object | null;
+        scheduleUpdateOnFiber?: (root: object, fiber: Fiber, lane: number) => void;
+    }
 }
 
 const SyncModules = getBulkKeyed<Modules>({
@@ -31,10 +36,11 @@ const SyncModules = getBulkKeyed<Modules>({
         firstId: 429783,
         cacheId: "core-ReactSpring"
     },
-    SimpleMarkdownWrapper: {
-        filter: Filters.byKeys(["defaultRules", "parse"]),
-        firstId: 454585,
-        cacheId: "core-SimpleMarkdownWrapper"
+    SimpleMarkdown: {
+        filter: Filters.byKeys(["defaultReactOutput"]),
+        firstId: 791332,
+        searchExports: true,
+        cacheId: "core-SimpleMarkdown"
     },
     Dispatcher: {
         filter: Filters.byKeys(["dispatch", "subscribe", "register"]),
@@ -58,19 +64,40 @@ const SyncModules = getBulkKeyed<Modules>({
         filter: Filters.byKeys(["selectPrivateChannel"]),
         firstId: 287734,
         cacheId: "core-ChannelActions"
+    },
+    LayerProvider: {
+        filter: Filters.bySource(`.Ay)("App")`),
+        firstId: 750506,
+        searchExports: true,
+        cacheId: "core-LayerProvider",
+        map: {
+            AppLayerContainer: m => m.displayName == "AppLayerContainer",
+            AppLayerProvider: m => m.displayName == "AppLayerProvider",
+            AppLayer: m => m.displayName == "AppLayer"
+        }
+    },
+    ReactConciler: {
+        filter: Filters.bySource(".errorRecoveryDisabledLanes|="),
+        cacheId: "core-ReactConciler",
+        map: {
+            stack: Filters.byStrings("value:", ".set"),
+            errorStack: Filters.byStrings("react.dev/errors/"),
+            enqueueConcurrentRenderForLane: Filters.byRegex(/\((\w+),(\w+)\)\{return \w+\(\1,null,null,\2\),\w+\(\1\)\}$/),
+            scheduleUpdateOnFiber: Filters.byStrings(".cancelPendingCommit)&&(")
+        },
+        mapDeclarations: true
     }
 });
 
-SyncModules.Tooltip ??= props => props.children?.({}) ?? null;
+SyncModules.Tooltip ??= (props => props.children?.({}) ?? null) as DiscordTooltip;
 
 const MemoModules = memoize({
     get InviteActions(): InviteActions | undefined {return getByKeys(["createInvite"], {firstId: 846293, cacheId: "core-InviteActions"});},
-    get SimpleMarkdown(): SimpleMarkdown | undefined {return getByKeys(["parseBlock", "parseInline", "defaultOutput"], {firstId: 280230, cacheId: "core-SimpleMarkdown"});},
-    get promptToUpload() {return getByStrings(["getUploadCount", ".UPLOAD_FILE_LIMIT_ERROR"], {searchExports: true, firstId: 518960, cacheId: "core-promptToUpload"});},
+    get SimpleMarkdownWrapper(): SimpleMarkdownWrapper | undefined {return getByKeys(["reactParserFor"], {firstId: 46054, cacheId: "core-SimpleMarkdownWrapper"});},
+    get promptToUpload() {return getByStrings<PromptToUpload>(["getUploadCount", ".UPLOAD_FILE_LIMIT_ERROR"], {searchExports: true, firstId: 518960, cacheId: "core-promptToUpload"});},
     get RemoteModule(): RemoteModule | undefined {return getByKeys(["setBadge"], {firstId: 837921, cacheId: "core-RemoteModule"});},
     get UserAgentInfo(): UserAgentInfo | undefined {return getByKeys(["os", "layout"], {firstId: 214958, cacheId: "core-UserAgentInfo"});},
-    get GetClientInfo(): GetClientInfo | undefined {return getByStrings(["versionHash"], {firstId: 551602, cacheId: "core-GetClientInfo"});},
-    get MessageUtils() {return getByKeys(["sendMessage"], {firstId: 843472, cacheId: "core-MessageUtils"});},
+    get MessageUtils() {return getByKeys<MessageUtils>(["sendMessage"], {firstId: 843472, cacheId: "core-MessageUtils"});},
     get LinkParser(): any {return getModule(m => m.html && m.requiredFirstCharacters?.[0] === "[", {firstId: 694403, cacheId: "core-LinkParser"});},
     get DiscordMarkdown(): any {return getModule(m => m?.prototype?.render && m.rules, {firstId: 558179, cacheId: "core-DiscordMarkdown"});},
     get Layout(): Record<string, any> {return getBySource(["$Root", "buildLayout"], {searchDefault: false, firstId: 419954, cacheId: "core-Layout"})!;},

@@ -2,7 +2,197 @@
 
 This changelog starts with the restructured 1.0.0 release that happened after context isolation changes. The changelogs here should more-or-less mirror the ones that get shown in the client but probably with less formatting and pizzazz.
 
-1.13.7
+### 1.14.6
+
+### Added
+- openSettings api on the addon manager apis
+
+### Removed
+
+### Changed
+- Addon settings now open in the settings layer
+
+### Fixed
+- Webpack className helper
+- Open settings
+- Fixed styling issues
+
+### 1.14.5
+
+### Added
+- React error decoder
+
+### Removed
+
+### Changed
+
+### Fixed
+- BD now loads on rspack 2.3.x
+- Fixed modal sizing
+- macOS secure storage issue
+
+### 1.14.4
+
+### Added
+
+### Removed
+
+### Changed
+- Revamped react recovery page
+
+### Fixed
+- Textboxes in plugin settings are now focusable
+
+### 1.14.3
+
+### Added
+- Reinjection on macOS
+- Add `byDestructure` webpack filter
+
+### Removed
+
+### Changed
+
+### Fixed
+- Fixed inputs in modals not working
+- Fixed recovery
+- Fixed transparency bug when switching accounts
+
+### 1.14.2
+
+### Added
+- Add render api for notifications
+- Context menu types
+- Modal component
+- Exposed Checkbox component
+- Added new settings
+    - roundedCorners - setting to remove the rounded corners on linux and windows
+    - acceptFirstMouse - macOS specific behavior to allow the app to take first click
+    - vibrancy - macOS background materiel
+    - visualEffectState - set the effect state for macOS
+    - backgroundMaterial - windows feature to set the background material
+- withKey/map webpack options
+- A performance builtin to remove a very slow selector
+
+
+### Removed
+- Removed load, getName, getVersion, getAuthor, getDescription from the plugin apis
+- Removed settings
+    - recovery - no reason to disable it
+    - inAppTrafficLights - not possible in the client anymore
+    - bdAddonStore - can no longer disable the addon store
+
+### Changed
+- Changed notifications to not require id
+- Deprecated getWithKey and getMangled/getMangledProxy from the plugin webpack space
+
+### Fixed
+- Fixed enableWith having issue in BD core settings
+- Fixed number input bug with min
+- Fixed the reinject from not reinjecting sometimes (does fully break openasar)
+- Fixed remove style
+- Fixed context menu patching
+- Fixed some internal css selectors that are slow
+
+### 1.14.1
+
+### Added
+
+### Removed
+
+### Changed
+
+### Fixed
+- Fixed global setting onChange listener from not running
+
+### 1.14.0
+
+### Added
+- BetterDiscord now has official types [@betterdiscord/types](https://www.npmjs.com/package/@betterdiscord/types)
+- `BdApi.UI.openFloatingWindow` to open a floating window like the addon editor
+- `BdApi.Utils.loadEntry` to load lazy Discord chunks and modules
+- `BdApi.Webpack.getProxy` / `BdApi.Webpack.getMangledProxy` for a delayed getModule / getMangled
+- `BdApi.Utils.cache` / `BdApi.Utils.cache.proxy` for caching
+- sha256 checksums file on release
+
+### Removed
+
+### Changed
+- Switched to app.asar injection style
+- The Custom CSS editor now fills the settings page
+- The floating and popout editors have received additional features
+- The addon store and addon updater now share the same backend
+- Changed accent color to change color without needing to reload and add Linux support
+- Addons do not run when disabled
+
+### Fixed
+- Discord Activities are fixed
+- BetterDiscord's location in settings is now fixed
+- Made the Patcher not rerun the original function for each `instead` patch
+- Fixed theme attributes
+
+### 1.13.14
+
+### Improvements
+- Improved start up times
+
+### Fixed
+- Themes with special characters in their names didn't unload properly
+- Fixed BD's markdown
+- Fixed theme attributes
+- Fixed `@runAt idle` running too early
+- Fixed passing fatal to waitForModule / getLazy causing a possible error
+
+### Added
+- Added declarationFilter to waitForModule / getLazy
+
+### 1.13.13
+
+### Added
+- New system for exposing top-level module declarations
+- New `@runAt` meta tag to work around issues caused by lazy loading
+
+### 1.13.12
+
+### Fixed
+- BetterDiscord now loads
+
+### 1.13.11
+
+### Improvements
+- Dropdowns now close after selecting an option
+- Dropdowns do not display the scrollbar when its not needed
+- Better handling of other client mods
+
+### Fixed
+- Fix for lazy listeners firing before class modules get interpolated
+
+### 1.13.10
+
+### Fixed
+- Fixed crashing when trying to view BetterDiscord's custom setting tabs
+
+### 1.13.9
+
+### Fixed
+- Fixes BD's items in the settings cog context-menu
+- The changelog button was at the bottom of the bd section
+- Hovering over a bd section would cause the to get filled instead of changing the color
+- Fixes Net.fetch from removing forbidden headers like User-Agent because of `new Request
+- Possible fix for addon store indefinitely loading - please report if you still have this issue
+
+### 1.13.8
+
+### Fixed
+- BetterDiscord now loads on macOS and Linux.
+
+### Added
+- Added `--avatar-url-[size]` to avatars for theme attributes.
+- Added a bunch of new theme attributes to messages.
+- Added an utility for developers to easily patch react elements.
+
+### 1.13.7
+
 ### Added
 - New Webpack cache system for faster loading times; you will see much faster loading times after the first launch with this update.
 
@@ -15,7 +205,7 @@ This changelog starts with the restructured 1.0.0 release that happened after co
 ### Improvements
 - Dropdowns now automatically scroll to the selected option when opened
 
-1.13.6
+### 1.13.6
 
 ### Fixed
 - Fixed BetterDiscord not appearing in the `Settings Cog` context menu (right click menu)
@@ -27,7 +217,7 @@ This changelog starts with the restructured 1.0.0 release that happened after co
 - ContextMenu API Rework
 - Rewrite Native Fetch
 
-1.13.5
+### 1.13.5
 
 ### Added
 - Added `data-speaking` attribute to VoiceUser in ThemeAttributes
@@ -43,20 +233,20 @@ This changelog starts with the restructured 1.0.0 release that happened after co
 
 ### Removed
 
-1.13.4
+### 1.13.4
 
 ### Fixed:
 - Fixed styles breaking in certain areas.
 - Fixed theme attributes from causing a bunch of lag.
 
-1.13.3
+### 1.13.3
 
 ### Fixed:
 - BetterDiscord Settings section now appears correctly in the settings menu
 - Fixed css to match Discord's latest changes
 - Context Menu patches fixed
 
-1.13.2
+### 1.13.2
 
 ### Fixed:
 - BetterDiscord Settings section now appears correctly in the settings menu
@@ -64,7 +254,7 @@ This changelog starts with the restructured 1.0.0 release that happened after co
 - Context Menu patches fixed
 
 
-1.13.1
+### 1.13.1
 
 ### Fixed:
 - Navigating to Plugins, Themes, or Settings from the context menu now correctly opens the intended page

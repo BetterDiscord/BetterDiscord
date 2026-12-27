@@ -22,6 +22,7 @@ const moduleConfigs: Record<string, EntryPoint> = {
     betterdiscord: {"in": "src/betterdiscord/index.ts", "out": "betterdiscord"},
     main: {"in": "src/electron/main/index.ts", "out": "main"},
     preload: {"in": "src/electron/preload/index.ts", "out": "preload"},
+    earlyRenderer: {"in": "src/electron/preload/early/index.ts", "out": "earlyRenderer"},
     editorPreload: {"in": "src/editor/preload.ts", "out": "editor/preload"},
     editor: {"in": "src/editor/script.ts", "out": "editor/script"},
     editorHtml: {"in": "src/editor/index.html", "out": "editor/index"}
@@ -42,12 +43,14 @@ function buildOptions() {
         alias: {
             react: "@modules/react",
         },
-        external: ["fs", "original-fs", "path", "vm", "electron", "@electron/remote", "module", "request", "events", "child_process", "net", "http", "https", "crypto", "os", "url"],
+        external: ["fs", "node:inspector", "original-fs", "path", "vm", "electron", "@electron/remote", "module", "request", "events", "child_process", "net", "http", "https", "crypto", "os", "url", "util/types"],
         target: ["chrome128", "node20"],
         loader: {
             ".js": "jsx",
             ".css": "css",
-            ".html": "copy"
+            ".html": "copy",
+            ".svg": "text",
+            ".sh": "text"
         },
         plugins: [styleLoader() as unknown as esbuild.Plugin],
         logLevel: "info",

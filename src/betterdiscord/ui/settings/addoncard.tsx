@@ -1,10 +1,6 @@
-import Logger from "@common/logger";
-
-import Toasts from "@stores/toasts";
-
 import SimpleMarkdown from "@structs/markdown";
 
-import React from "@modules/react";
+import React, {type MouseEvent, type ReactNode} from "react";
 import {t} from "@common/i18n";
 import DiscordModules from "@modules/discordmodules";
 
@@ -14,8 +10,10 @@ import Modals from "@ui/modals";
 
 import {CircleDollarSignIcon, CircleHelpIcon, PlugIcon, GithubIcon, GlobeIcon, HeartHandshakeIcon, PaletteIcon, PencilIcon, SettingsIcon, ShieldAlertIcon, Trash2Icon} from "lucide-react";
 import {getByKeys} from "@webpack";
-import type {MouseEvent, ReactNode} from "react";
-import type {default as AddonManager, Addon} from "@modules/addonmanager";
+import type {default as AddonManager} from "@modules/addonmanager";
+import AddonSettingsRoute from "@stores/addonsettings";
+import type {Addon, AddonType} from "@typed/addon";
+import {addonText, authorByline} from "./addonshared";
 
 const {useCallback, useMemo} = React;
 
@@ -58,8 +56,6 @@ const ChannelActions = getByKeys<{selectPrivateChannel(id: string): void;}>(["se
     firstId: 956793,
     cacheId: "core-addoncard-ChannelActions"
 });
-const getString = (value: string | {toString(): string;}) => typeof value == "string" ? value : value?.toString?.() || "";
-
 function makeButton(title: string, children: ReactNode, action?: () => void, {isControl = false, danger = false, disabled = false} = {}) {
     const ButtonType = isControl ? "button" : "div";
     return <DiscordModules.Tooltip color="primary" position="top" text={title}>
@@ -87,17 +83,16 @@ function buildLink(type: keyof typeof LinkIcons, url?: string) {
 export interface AddonCardProps {
     addon: Addon;
     enabled: boolean;
-    type: "plugin" | "theme";
+    type: AddonType;
     disabled?: boolean;
     onChange(id: string): void;
     hasSettings: boolean;
     editAddon(): void;
     deleteAddon(): void;
-    getSettingsPanel?(): HTMLElement | ReactNode;
     store: AddonManager;
 }
 
-export default function AddonCard({addon, enabled, type, disabled, onChange: parentChange, hasSettings, editAddon, deleteAddon, getSettingsPanel}: AddonCardProps) {
+export default function AddonCard({addon, enabled, type, disabled, onChange: parentChange, hasSettings, editAddon, deleteAddon}: AddonCardProps) {
 
     const onChange = useCallback(() => {
         if (parentChange) parentChange(addon.id);
@@ -105,15 +100,8 @@ export default function AddonCard({addon, enabled, type, disabled, onChange: par
 
     const showSettings = useCallback(() => {
         if (!hasSettings || !enabled) return;
-        const name = getString(addon.name);
-        try {
-            Modals.showAddonSettingsModal(name, getSettingsPanel!());
-        }
-        catch (err) {
-            Toasts.show(t("Addons.settingsError", {name}), {type: "error"});
-            Logger.stacktrace("Addon Settings", "Unable to get settings panel for " + name + ".", err as Error);
-        }
-    }, [hasSettings, enabled, addon.name, getSettingsPanel]);
+        AddonSettingsRoute.open(type, addon.id);
+    }, [hasSettings, enabled, type, addon.id]);
 
     const messageAuthor = useCallback(() => {
         if (!addon.authorId) return;
@@ -128,22 +116,17 @@ export default function AddonCard({addon, enabled, type, disabled, onChange: par
 
 
     const title = useMemo(() => {
-        const authorArray: Array<string | React.JSX.Element> = t("Addons.byline").split(/({{[A-Za-z]+}})/);
         const authorComponent = addon.authorLink || addon.authorId
-            ? <a className="bd-link bd-link-website" href={addon.authorLink || ""} onClick={messageAuthor} target="_blank" rel="noopener noreferrer">{getString(addon.author)}</a>
-            : <span className="bd-author">{getString(addon.author)}</span>;
-
-        const authorIndex = authorArray.findIndex(s => s == "{{author}}");
-        if (authorIndex) authorArray[authorIndex] = authorComponent;
+            ? <a className="bd-link bd-link-website" href={addon.authorLink || ""} onClick={messageAuthor} target="_blank" rel="noopener noreferrer">{addonText(addon.author)}</a>
+            : <span className="bd-author">{addonText(addon.author)}</span>;
 
         return [
             <div className="bd-name">
-                {/* {AddonStore.isOfficial(addon.filename) && <FlowerStar />} */}
-                {getString(addon.name)}
+                {addonText(addon.name)}
             </div>,
             <div className="bd-meta">
-                <span className="bd-version">v{getString(addon.version)}</span>
-                {authorArray}
+                <span className="bd-version">v{addonText(addon.version)}</span>
+                {authorByline(authorComponent)}
             </div>
         ];
     }, [addon.name, addon.version, addon.authorLink, addon.authorId, addon.author, messageAuthor]);
@@ -165,11 +148,11 @@ export default function AddonCard({addon, enabled, type, disabled, onChange: par
         <div className="bd-addon-header">
             {type === "plugin" ? <PlugIcon size="20px" className="bd-icon" /> : <PaletteIcon size="20px" className="bd-icon" />}
             <div className="bd-title">{title}</div>
-            <Switch internalState={false} disabled={disabled} value={enabled} onChange={onChange} />
+            <Switch disabled={disabled} value={enabled} onChange={onChange} />
         </div>
         <div className="bd-description-wrap">
             {disabled && <div className="banner banner-danger"><ShieldAlertIcon className="bd-icon" />{`An error was encountered while trying to load this ${type}.`}</div>}
-            <div className="bd-description">{SimpleMarkdown.parseToReact(getString(addon.description))}</div>
+            <div className="bd-description">{SimpleMarkdown.parseToReact(addonText(addon.description))}</div>
         </div>
         {footer}
     </div>;

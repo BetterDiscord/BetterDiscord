@@ -1,63 +1,90 @@
 import type AddonManager from "@modules/addonmanager";
+import type {Addon} from "@typed/addon";
+import {t} from "@common/i18n";
+import Toasts from "@stores/toasts";
+import AddonSettingsRoute from "@stores/addonsettings";
+import Settings from "@ui/settings";
 
 /**
- * `AddonAPI` is a utility class for working with plugins and themes. Instances are accessible through the {@link BdApi}.
- * @name AddonAPI
+ * `AddonAPI` is a utility class for working with plugins and themes. Instances are available on {@link BdApi}.
  */
-class AddonAPI {
-    #manager: AddonManager;
+class AddonAPI<T extends Addon> {
+    #manager: AddonManager<T>;
 
-    constructor(manager: AddonManager) {this.#manager = manager;}
+    /** @ignore */
+    constructor(manager: AddonManager<T>) {this.#manager = manager;}
 
     /**
      * The path to the addon folder.
-     * @type string
      */
     get folder() {return this.#manager.addonFolder;}
 
     /**
      * Determines if a particular addon is enabled.
-     * @param {string} idOrFile Addon ID or filename
-     * @returns {boolean}
+     * @param idOrFile Addon ID or filename
      */
     isEnabled(idOrFile: string) {return this.#manager.isEnabled(idOrFile);}
 
     /**
      * Enables the given addon.
-     * @param {string} idOrFile Addon ID or filename
+     * @param idOrFile Addon ID or filename
      */
-    enable(idOrAddon: string) {return this.#manager.enableAddon(idOrAddon);}
+    enable(idOrFile: string) {return this.#manager.enableAddon(idOrFile);}
 
     /**
      * Disables the given addon.
-     * @param {string} idOrFile Addon ID or filename
+     * @param idOrFile Addon ID or filename
      */
-    disable(idOrAddon: string) {return this.#manager.disableAddon(idOrAddon);}
+    disable(idOrFile: string) {return this.#manager.disableAddon(idOrFile);}
 
     /**
      * Toggles if a particular addon is enabled.
-     * @param {string} idOrFile Addon ID or filename
+     * @param idOrFile Addon ID or filename
      */
-    toggle(idOrAddon: string) {return this.#manager.toggleAddon(idOrAddon);}
+    toggle(idOrFile: string) {return this.#manager.toggleAddon(idOrFile);}
 
     /**
-     * Reloads if a particular addon is enabled.
-     * @param {string} idOrFile Addon ID or filename
+     * Reloads a particular addon if it is enabled.
+     * @param idOrFile Addon ID or filename
      */
-    reload(idOrFileOrAddon: string) {return this.#manager.reloadAddon(idOrFileOrAddon);}
+    reload(idOrFile: string) {return this.#manager.reloadAddon(idOrFile);}
 
     /**
      * Gets a particular addon.
-     * @param {string} idOrFile Addon ID or filename
-     * @returns {object} Addon instance
+     * @param idOrFile Addon ID or filename
+     * @returns Addon instance
      */
-    get(idOrFile: string) {return this.#manager.getAddon(idOrFile);}
+    get(idOrFile: string) {return this.#manager.resolveAddon(idOrFile);}
 
     /**
      * Gets all addons of this type.
-     * @returns {Array<object>} Array of all addon instances
+     * @returns Array of all addon instances
      */
-    getAll() {return this.#manager.addonList.map(a => this.#manager.getAddon(a.id));}
+    getAll() {return this.#manager.addonList.map(a => this.#manager.resolveAddon(a.id));}
+
+    /**
+     * Opens the settings page for a plugin that implements `getSettingsPanel`, or for a theme with settings.
+     * @param idOrFile Addon name, ID, or filename
+     * @returns Whether the settings page was opened
+     */
+    openSettings(idOrFile: string) {
+        const addon = this.#manager.resolveAddon(idOrFile);
+        if (!addon) return false;
+
+        if (!this.#manager.isEnabled(addon.id)) {
+            Toasts.warning(t("Addons.isDisabled", {name: addon.name}));
+            return false;
+        }
+
+        if (!this.#manager.hasSettings(addon)) {
+            Toasts.warning(t("Addons.noSettings", {name: addon.name}));
+            return false;
+        }
+
+        AddonSettingsRoute.open(this.#manager.prefix, addon.id);
+        Settings.openSettingsPage(this.#manager.prefix + "s");
+        return true;
+    }
 }
 
 Object.freeze(AddonAPI);

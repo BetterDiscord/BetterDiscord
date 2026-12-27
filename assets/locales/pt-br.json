@@ -1,8 +1,9 @@
 {
     "Panels": {
-        "plugins": "Plugins",
+        "plugins": "Extensões",
         "themes": "Temas",
-        "customcss": "CSS Personalizado"
+        "customcss": "CSS Personalizado",
+        "updates": "Atualizações"
     },
     "Collections": {
         "settings": {
@@ -11,7 +12,7 @@
                 "name": "Geral",
                 "voiceDisconnect": {
                     "name": "Desconexão de Voz",
-                    "note": "Desconecta do servidor de voz quando o discord é fechado"
+                    "note": "Desconecta do servidor de voz quando o Discord é fechado"
                 },
                 "showToasts": {
                     "name": "Mostrar Toasts",
@@ -19,15 +20,38 @@
                 },
                 "mediaKeys": {
                     "name": "Desabilitar Teclas de Media",
-                    "note": "Previne que o discord roube suas teclas de media depois de dar play em um vídeo"
+                    "note": "Previne que o Discord roube suas Teclas de Media após tocar um vídeo"
+                },
+                "themeAttributes": {
+                    "name": "Atributos do Tema",
+                    "note": "Adiciona atributos a diversos elementos para facilitar a criação de temas."
+                },
+                "notificationPosition": {
+                    "name": "Notificação",
+                    "note": "Permite escolher a posição de exibição das notificações."
+                },
+                "notificationEnabled": {
+                    "name": "Mostrar Notificações",
+                    "note": "Permite ou impede que notificações sejam exibidas na tela."
+                }
+            },
+            "store": {
+                "name": "Loja de Complementos",
+                "alwaysEnable": {
+                    "name": "Sempre Ativado",
+                    "note": "Quando ativado, os complementos baixados pela Loja de Extensões serão ativadas por padrão."
+                },
+                "addonEmbeds": {
+                    "name": "Incorporações de Complementos",
+                    "note": "Incorpora os cartões da Loja de Complementos no chat."
                 }
             },
             "window": {
+                "name": "Preferências da Janela",
                 "removeMinimumSize": {
                     "name": "Remover Tamanho Mínimo",
-                    "note": "Remove o tamanho mínimo forçado pelo discord de 940x500"
+                    "note": "Remove o tamanho mínimo forçado pelo discord de 800x500"
                 },
-                "name": "Preferências da Janela",
                 "transparency": {
                     "name": "Habilitar Transparência",
                     "note": "Faz a janela principal ser transparente (requer reinicialização)"
@@ -35,21 +59,79 @@
                 "frame": {
                     "name": "Moldura da Janela",
                     "note": "Adiciona a moldura nativa na janela principal"
+                },
+                "roundedCorners": {
+                    "name": "Cantos Arredondados",
+                    "note": "Se uma janela sem frameless deve ter cantos arredondados"
+                },
+                "acceptFirstMouse": {
+                    "name": "Aceitar Primeiro Clique do Mouse",
+                    "note": "Se clicar em uma janela inativa também irá clicar para o conteúdo da web"
+                },
+                "vibrancy": {
+                    "name": "Vibrância",
+                    "note": "Adicionar uma forma de efeito de vibrância à janela",
+                    "options": {
+                        "none": "Nenhum",
+                        "titlebar": "Titulo",
+                        "selection": "Seleção",
+                        "menu": "Ementa",
+                        "popover": "POPOVER",
+                        "sidebar": "Barra Lateral",
+                        "header": "Cabeçalho",
+                        "sheet": "Chapa",
+                        "window": "Janela",
+                        "hud": "Cabana",
+                        "fullscreen-ui": "Tela cheia UI",
+                        "tooltip": "Dica",
+                        "content": "Conteúdo",
+                        "under-window": "Sob Janela",
+                        "under-page": "Na página"
+                    }
+                },
+                "visualEffectState": {
+                    "name": "Estado de efeito visual",
+                    "note": "Especifique como o material de aparência deve refletir o estado da atividade da janela",
+                    "options": {
+                        "followWindow": "Seguir Janela",
+                        "active": "Ativo",
+                        "inactive": "Inativo"
+                    }
+                },
+                "backgroundMaterial": {
+                    "name": "Material do fundo",
+                    "note": "Definir o material de fundo desenhado pela janela, inclusive por trás da área não cliente",
+                    "options": {
+                        "auto": "Automático",
+                        "none": "Nenhum",
+                        "mica": "Mica",
+                        "acrylic": "Acrílico",
+                        "tabbed": "Leitura"
+                    }
                 }
             },
             "addons": {
                 "name": "Gerenciador de Addons",
                 "addonErrors": {
                     "name": "Mostrar erros dos Addons",
-                    "note": "Mostra um modal com os erros do plugin/tema"
+                    "note": "Mostra um modal com os erros do plugin\/tema"
                 },
                 "editAction": {
                     "name": "Ação de Edição",
                     "note": "Onde plugins e temas aparecerão quando os editar",
                     "options": {
                         "detached": "Janela Separada",
+                        "external": "Janela Externa",
                         "system": "Editor do Sistema"
                     }
+                },
+                "checkForUpdates": {
+                    "name": "Verifique Atualizações Automaticamente",
+                    "note": "Checa periodicamente por atualizações para seus complementos e para o núcleo do BD"
+                },
+                "updateInterval": {
+                    "name": "Intervalo de Atualização",
+                    "note": "Com que frequência verificar atualizações de complementos e do núcleo"
                 }
             },
             "customcss": {
@@ -76,6 +158,7 @@
                     "options": {
                         "settings": "Menu de Configurações",
                         "detached": "Janela Separada",
+                        "external": "Janela Externa",
                         "system": "Editor do Sistema"
                     }
                 }
@@ -87,7 +170,7 @@
                     "note": "Permite ativar o depurador quando pressionar F8"
                 },
                 "reactDevTools": {
-                    "name": "React Developer Tools",
+                    "name": "Ferramentas de Desenvolvedor React",
                     "note": "Injeta a sua instalação local do React Developer Tools no discord"
                 },
                 "inspectElement": {
@@ -101,17 +184,97 @@
                 "debugLogs": {
                     "name": "Registro de Depuração",
                     "note": "Salva todas os logs do console no arquivo debug.log dentro da pasta do BetterDiscord"
+                },
+                "devTools": {
+                    "name": "DevTools",
+                    "note": "Habilita a ativação do DevTools com ctrl+shift+i"
+                },
+                "webpackSourceViewer": {
+                    "name": "Visualizador Origem do Webpack",
+                    "note": "Veja rapidamente os módulos do webpack nas ferramentas do desenvolvedor"
+                }
+            },
+            "editor": {
+                "name": "Opções do Editor",
+                "theme": {
+                    "name": "Tema",
+                    "note": "O tema para o editor de código",
+                    "options": {
+                        "system": "Sistema",
+                        "vs-dark": "Escuro",
+                        "vs": "Claro",
+                        "hc-black": "Alto Contraste Preto",
+                        "hc-light": "Alto Contraste Claro"
+                    }
+                },
+                "lineNumbers": {
+                    "name": "Números de Linha",
+                    "note": "Permite mostrar números de linha ao lado do editor"
+                },
+                "fontSize": {
+                    "name": "Tamanho da fonte",
+                    "note": "Tamanho da fonte (pt) para usar no editor"
+                },
+                "minimap": {
+                    "name": "Minimapa",
+                    "note": "Permite exibir o minimapa de código no lado do editor"
+                },
+                "hover": {
+                    "name": "Dicas de Referência",
+                    "note": "Permite exibir as dicas de referência ao passar o ponteiro sobre regras e seletores"
+                },
+                "quickSuggestions": {
+                    "name": "Sugestões Rápidas",
+                    "note": "Permite mostrar as sugestões de preenchimento automático conforme você digita"
+                },
+                "insertSpaces": {
+                    "name": "Inserir Espaços",
+                    "note": "Inserir espaços em vez de abas"
+                },
+                "tabSize": {
+                    "name": "Tab Size",
+                    "note": "O número de espaços que uma aba é igual a"
+                },
+                "renderWhitespace": {
+                    "name": "Show Whitespace",
+                    "note": "Quando espaço em branco deve ser mostrado pelo editor",
+                    "options": {
+                        "all": "Sempre",
+                        "none": "Nunca",
+                        "selection": "Seleção"
+                    }
+                },
+                "alwaysOnTop": {
+                    "name": "Sempre no Topo",
+                    "note": "Fazer com que a janela do editor sempre esteja no topo"
                 }
             }
         }
     },
     "Addons": {
-        "title": "{{name}} v{{version}} by {{author}}",
+        "title": "{{name}} v{{version}} por {{author}}",
         "byline": "por {{author}}",
+        "openFolder": {
+            "plugin": "Abrir Pasta de Plugins",
+            "theme": "Abrir Pasta de Temas"
+        },
+        "openStore": {
+            "plugin": "Abrir Loja de Plugins",
+            "theme": "Abrir Loja de Temas"
+        },
+        "storeMessage": {
+            "plugin": "Procurar e instalar plugins oficiais da comunidade",
+            "theme": "Procurar e instalar temas oficiais da comunidade"
+        },
+        "store": "Loja",
+        "viewInstalled": {
+            "plugin": "Ver Plugins Instalados",
+            "theme": "Ver Temas Instalados"
+        },
         "reload": "Recarregar",
         "addonSettings": "Configurações",
         "website": "Site",
-        "source": "Source",
+        "source": "Fonte",
         "invite": "Servidor de Suporte",
         "donate": "Doar",
         "patreon": "Patreon",
@@ -120,8 +283,38 @@
         "version": "Versão",
         "added": "Date de Adição",
         "modified": "Data de Modificação",
+        "releaseDate": "Data de Lançamento",
+        "lastUpdated": "Última atualização",
+        "isEnabled": "Ativado",
+        "popularity": "Popularidade",
+        "isInstalled": "Instalado",
+        "downloads": "Downloads",
+        "likes": "Curtidas",
+        "listView": "Visualização em lista",
+        "gridView": "Visualição em grade",
+        "enableAll": "Ativar todos",
+        "disableAll": "Desativar todos",
+        "enableAllWarning": {
+            "plugin": "Ativar todos os plugins pode causar travamentos temporários e erros inesperados.\n\n(Seguro Shift enquanto clica para pular esse aviso!)",
+            "theme": "Ativar todos os temas pode causar travamentos temporários e erros inesperados.\n\n(Seguro Shift enquanto clica para pular esse aviso!)"
+        },
+        "search": {
+            "plugin": {
+                "one": "Pesquisar um plugin",
+                "other": "Pesquisar  {{count}} plugins"
+            },
+            "theme": {
+                "one": "Pesquisar um tema",
+                "other": "Pesquisar {{count}} temas"
+            }
+        },
+        "results": {
+            "one": "{{count}} Resultado",
+            "other": "{{count}} Resultados"
+        },
         "editAddon": "Editar",
         "deleteAddon": "Remover",
+        "downloadAddon": "Baixar",
         "confirmDelete": "Você tem certeza que quer remover o {{name}}?",
         "confirmationText": "Você tem mudanças ainda não salvas em {{name}}. Fechar essa janela fará você perder todas elas.",
         "enabled": "{{name}} foi ativado.",
@@ -134,11 +327,58 @@
         "methodError": "{{method}} não pode ser disparado.",
         "unknownAuthor": "Autor Desconhecido",
         "noDescription": "Descrição não fornecida.",
+        "noSettings": "{{name}} não tem um painel de configurações.",
+        "isDisabled": "{{name}} está desativado.",
+        "alreadyExists": {
+            "plugin": "Já existe um plugin com o nome {{name}}",
+            "theme": "Já existe um tema com o nome {{name}}"
+        },
         "metaError": "META não pode ser reconhecida.",
         "missingNameData": "META sem dados de nome.",
         "metaNotFound": "META não encontrado.",
         "compileError": "Não foi possível compilar.",
-        "wasUnloaded": "{{name}} foi descarregado."
+        "wasUnloaded": "{{name}} foi descarregado.",
+        "blankSlateHeader": {
+            "plugin": "Você não tem nenhum plugin!",
+            "theme": "Você não tem nenhum tema!"
+        },
+        "blankSlateMessage": {
+            "plugin": "Pego um do [nosso site]({{link}}) e adicione para sua pasta de plugins.",
+            "theme": "Pego um do [nosso site]({{link}}) e adicione para sua pasta de temas."
+        },
+        "blankSlateHeaderGeneric": "Você não tem nada!",
+        "blankSlateMessageGeneric": "Você deveria baixar alguns.",
+        "wasLoaded": "{{name}} v{{version}} foi carregado.",
+        "failedToDownload": {
+            "plugin": "Erro ao baixar o plugin {{name}}",
+            "theme": "Erro ao baixar tema {{name}}"
+        },
+        "successfullyDownload": "Baixado com sucesso {{name}}",
+        "alreadyInstalled": "{{name}} já está instalado",
+        "failedToFetch": "Não foi possível carregar os complementos",
+        "new": "Novo",
+        "updated": "Atualizado",
+        "downloadCount": {
+            "one": "Baixado {{count}} vez",
+            "other": "Baixado {{count}} vezes"
+        },
+        "likeCount": {
+            "one": "Curtido {{count}} vez",
+            "other": "Curtido {{count}} vezes"
+        },
+        "tags": "Marcadores",
+        "preview": "Pré-visualização",
+        "official": "Oficial",
+        "manyEnabled": {
+            "plugin": {
+                "one": "Um plugin foi ativado.",
+                "other": "{{count}} plugins foram ativados."
+            },
+            "theme": {
+                "one": "Um tema foi ativado.",
+                "other": "{{count}} temas foram ativados."
+            }
+        }
     },
     "CustomCSS": {
         "confirmationText": "Você tem mudanças ainda não salvas no seu CSS Personalizado. Fechar essa janela fará você perder todas elas.",
@@ -147,11 +387,20 @@
         "openNative": "Abrir no Editor do Sistema",
         "openDetached": "Abrir numa Janela Separada",
         "settings": "Configurações do Editor",
-        "editorTitle": "Editor do CSS Personalizado"
+        "editorTitle": "Editor do CSS Personalizado",
+        "cssInstallSuccess": "CSS foi adicionado com sucesso ao CustomCSS.",
+        "cssInstalled": "CSS instalado!",
+        "cssInstallError": "CSS falhou em ser adicionado ao CustomCSS.",
+        "cssReverted": "CSS foi revertido.",
+        "cssReverting": "As alterações serão revertidas em 10 segundos",
+        "cssKept": "Alterações CSS mantidas permanentemente",
+        "cssIsDetached": "O editor está desanexado"
     },
     "Modals": {
         "confirmAction": "Você Tem Certeza?",
-        "okay": "Okay",
+        "installCss": "Tem certeza de que deseja adicionar este CSS ao seu CSS Customizado?",
+        "addonCrashed": "Este plugin foi desativado para evitar falhas. Por favor, informe este problema ao desenvolvedor.",
+        "okay": "Ok",
         "done": "Feito",
         "cancel": "Cancelar",
         "nevermind": "Deixe pra lá",
@@ -164,7 +413,10 @@
         "restartNow": "Reiniciar Agora",
         "restartLater": "Reiniciar Mais Tarde",
         "additionalInfo": "Informações Adicionais",
-        "restartPrompt": "Para as mudanças terem efeito o discord precisa ser reinciado. Você deseja reiniciar agora?"
+        "restartPrompt": "Para as mudanças terem efeito o discord precisa ser reinciado. Você deseja reiniciar agora?",
+        "changelog": "Registo de alterações",
+        "debuglog": "O arquivo de depuração excedeu 100MB, gostaria de limpar o registro?",
+        "automaticallyEnable": "Ativar Automaticamente"
     },
     "Sorting": {
         "sortBy": "Ordenar Por",
@@ -175,5 +427,104 @@
     "WindowPrefs": {
         "enabledInfo": "Essa opção necessita de um tema transparente para funcionar corretamente. No Windows isso pode quebrar o aero snapping e a maximização.\n\nO discord precisa ser reiniciado para as mudanças terem efeito. Você deseja reiniciar agora?",
         "disabledInfo": "O discord precisa ser reiniciado para as mudanças terem efeito. Você deseja reiniciar agora?"
+    },
+    "Toasts": {
+        "recoveryFailed": "Recuperação incompleta. Algumas ações falharam ao completar."
+    },
+    "Updater": {
+        "updateFailed": "Falha na Atualização!",
+        "updateFailedMessage": "Falha ao atualizar o BetterDiscord. Por favor, baixe a versão mais recente do instalador do nosso site (https:\/\/betterdiscord.app\/) e reinstale.",
+        "updateSuccessful": "Atualizado com sucesso!",
+        "updateAvailable": "BetterDiscord tem uma nova atualização (v{{version}})",
+        "viewUpdates": "Ver Atualizações",
+        "addonUpdaterNotificationTitle": "Atualizador de Complementos",
+        "addonUpdatesAvailable": {
+            "plugin": {
+                "one": "Um plugin tem uma atualização!",
+                "other": "{{count}} plugins tem atualizações!"
+            },
+            "theme": {
+                "one": "Um tema tem uma atualização!",
+                "other": "{{count}} temas tem atualizações!"
+            }
+        },
+        "addonUpdated": "{{name}} foi atualizado para a versão {{version}}!",
+        "addonUpdateFailed": "Falha ao atualizar {{name}}. Tente novamente mais tarde.",
+        "checking": "Verificando atualizações!",
+        "finishedChecking": "Terminou a verificação de atualizações!",
+        "checkForUpdates": "Verificar Atualizações!",
+        "updateAll": "Atualizar tudo!",
+        "noUpdatesAvailable": "Nenhuma atualização disponível.",
+        "versionAvailable": "Versão {{version}} agora disponível!",
+        "upToDateBlankslate": {
+            "plugin": "Todos os seus complementos parecem estar atualizados!",
+            "theme": "Todos os seus temas parecem estar atualizados!"
+        },
+        "updateButton": "Atualização!"
+    },
+    "Settings": {
+        "customColor": "Cor Personalizada",
+        "resetSettings": "Restaurar Configurações",
+        "resetSettingsWarning": "Redefinir suas configurações devolve tudo para o estado original, isso não pode ser desfeito."
+    },
+    "Socials": {
+        "twitter": "Siga-nos!",
+        "github": "Favorite-nos!"
+    },
+    "Paginator": {
+        "back": "Voltar",
+        "next": "Próximo"
+    },
+    "Recovery": {
+        "button": "Tentativa de recuperação",
+        "suspect": "Addon suspeito",
+        "report": "Reportar no Github",
+        "safeMode": "Reiniciar no Modo Seguro",
+        "joinSupport": "Junte-se ao Servidor de Suporte!"
+    },
+    "ErrorBoundary": {
+        "title": "",
+        "description": {
+            "default": "",
+            "named": "",
+            "keybind": "",
+            "namedKeybind": ""
+        },
+        "short": {
+            "default": "",
+            "named": ""
+        },
+        "retry": "",
+        "copy": "",
+        "copied": ""
+    },
+    "KeyboardShortcut": {
+        "command": "",
+        "option": "",
+        "shift": "",
+        "control": ""
+    },
+    "Table": {
+        "search": "Busca",
+        "noMatches": "Nenhuma correspondência",
+        "none": "Nenhum",
+        "duplicate": "Duplicar",
+        "delete": "Deletar",
+        "emptyTitle": "Nada aqui ainda",
+        "emptyBody": "Adiciona uma linha para começar.",
+        "add": "Adicionar",
+        "rowActions": "Ações de linha",
+        "reorder": "Reordenar a linha {{index}}",
+        "actionsFor": "Ações para a linha {{index}}",
+        "remove": "Remover {{name}}",
+        "count": "{{count}}{{name}}",
+        "item": {
+            "one": "item",
+            "other": "itens"
+        },
+        "selected": {
+            "one": "{{count}} selecionado",
+            "other": "{{count}} selecionados"
+        }
     }
 }

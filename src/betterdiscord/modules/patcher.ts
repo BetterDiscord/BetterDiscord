@@ -11,24 +11,27 @@ type FunctionReturnType<T extends FunctionType> = T extends (this: any, ...args:
 type FunctionParameters<T extends FunctionType> = T extends (this: any, ...args: infer P) => any ? P : T extends (...args: infer P) => any ? P : never;
 type FunctionThisParameterType<T extends FunctionType> = T extends (this: infer P, ...args: any) => any ? P : never;
 
-export interface Options<ForcePatch extends boolean = true> {
+export interface Options<ForcePatch extends boolean = boolean> {
+    /** Remove the patch after its first invocation. */
     once?: boolean;
+    /** Supply a no-op for a missing function. Defaults to true. */
     forcePatch?: ForcePatch;
+    /** Name to use in error logs. */
     displayName?: string;
+    /** Higher priorities run first. Defaults to zero. */
     priority?: number;
+    /** Exclude this patch from caller lookup and unpatchAll. */
     detached?: boolean;
 }
 
-function adaptOptions<
-    ForcePatch extends boolean = false
->(options: Options<ForcePatch> | undefined | null, displayName: string): Required<Options<ForcePatch>> {
+function adaptOptions(options: Options | undefined | null, displayName: string): Required<Options> {
     if (!options) {
         options = {};
     }
 
     return {
         once: typeof options.once === "boolean" ? options.once : false,
-        forcePatch: (typeof options.forcePatch === "boolean" ? options.forcePatch : true) as ForcePatch,
+        forcePatch: typeof options.forcePatch === "boolean" ? options.forcePatch : true,
         displayName: typeof options.displayName === "string" ? options.displayName : displayName,
         priority: typeof options.priority === "number" ? isNaN(options.priority) ? 0 : options.priority : 0,
         detached: typeof options.detached === "boolean" ? options.detached : false
@@ -42,6 +45,7 @@ export type BeforeCallback<F extends FunctionType> = (that: FunctionThisParamete
 const map = new WeakMap<FunctionType, WeakMap<FunctionType, FunctionType>>();
 const originals = new WeakMap<FunctionType, FunctionType>();
 
+const TEST_PLUGIN_REGEX = /betterdiscord:\/\/plugins\/(.*?\.plugin\.js)/;
 const BD_PATCHER_KEY = "betterdiscord.patcher";
 
 function createReplacer<T extends FunctionType>(fn: T, apply: (target: T, thisArg: FunctionThisParameterType<T>, argsArray: FunctionParameters<T>) => FunctionReturnType<T>, hook?: Hook<T>) {
@@ -53,6 +57,8 @@ function createReplacer<T extends FunctionType>(fn: T, apply: (target: T, thisAr
             if (typeof hook === "object" && p === Symbol.for(BD_PATCHER_KEY)) {
                 return hook;
             }
+
+            if (hook && p === "__originalFunction") return target;
 
             const $value = Reflect.get(target, p, receiver);
 
@@ -102,9 +108,12 @@ function createReplacer<T extends FunctionType>(fn: T, apply: (target: T, thisAr
 type PatchType = "before" | "instead" | "after";
 type Undo = () => void;
 
-interface Patch<T extends PatchType = PatchType, F extends FunctionType = FunctionType> {
+export interface Patch<T extends PatchType = PatchType, F extends FunctionType = FunctionType> {
     readonly type: T;
     readonly callerName: string;
+    readonly caller: string;
+    readonly pluginSource: string | null;
+    readonly unpatch: Undo;
     readonly undo: Undo;
     readonly callback: T extends "before" ? BeforeCallback<F> : T extends "instead" ? InsteadCallback<F> : AfterCallback<F>;
     readonly options: Required<Options>;
@@ -143,7 +152,7 @@ function createHook<
         after: [],
         original,
         get callers() {
-            const callers: Record<string, Patch[]> = {};
+            const callers: Record<string, Patch[]> = Object.create(null);
 
             for (const type of ["before", "instead", "after"] as const) {
                 for (const patch of this[type]) {
@@ -156,9 +165,7 @@ function createHook<
     };
 
     const replacer = module[key] = createReplacer(original, (target, thisArg, argsArray) => {
-        for (let index = 0; index < hook.before.length; index++) {
-            const patch = hook.before[index];
-
+        for (const patch of hook.before.slice()) {
             try {
                 patch.callback(thisArg, argsArray);
             }
@@ -209,9 +216,7 @@ function createHook<
             returnValue = Reflect.apply(target, thisArg, argsArray) as FunctionReturnType<T>;
         }
 
-        for (let index = 0; index < hook.after.length; index++) {
-            const patch = hook.after[index];
-
+        for (const patch of hook.after.slice()) {
             try {
                 const ret = patch.callback(thisArg, argsArray, returnValue);
 
@@ -236,7 +241,22 @@ function createHook<
 
     return hook;
 }
-const patches: Record<string, Patch[]> = {};
+
+const patches: Record<string, Patch[]> = Object.create(null);
+
+// Recovery can encounter either the original component or its proxy.
+type RecoveryPatch = Pick<Patch, "caller" | "pluginSource">;
+const patchesByFunction = new WeakMap<object, Set<RecoveryPatch>>();
+
+function indexPatch(fn: FunctionType, patch: RecoveryPatch) {
+    let entries = patchesByFunction.get(fn);
+    if (!entries) {
+        entries = new Set();
+        patchesByFunction.set(fn, entries);
+    }
+    entries.add(patch);
+}
+
 class BasePatcher {
     private addPatch<
         T extends PatchType,
@@ -248,11 +268,15 @@ class BasePatcher {
         const hook = createHook(module, key, adaptedOptions);
         if (!hook) return () => {};
 
+        const proxy = module[key];
         const patch: Patch<T, M[K]> = {
             callback,
             options: adaptedOptions,
             callerName,
+            caller: callerName,
+            pluginSource: new Error().stack?.match(TEST_PLUGIN_REGEX)?.[1] || null,
             type,
+            get unpatch() {return this.undo;},
             undo: () => {
                 if (patches[callerName]) {
                     const index = patches[callerName].indexOf(patch as unknown as Patch);
@@ -269,6 +293,8 @@ class BasePatcher {
                 }
 
                 hook[type].splice(index, 1);
+                patchesByFunction.get(hook.original)?.delete(patch);
+                patchesByFunction.get(proxy)?.delete(patch);
             }
         };
 
@@ -276,6 +302,8 @@ class BasePatcher {
             (patches[callerName] ??= []).push(patch as unknown as Patch);
         }
 
+        indexPatch(hook.original, patch);
+        indexPatch(proxy, patch);
         hook[type].push(patch as any);
 
         hook[type].sort((a, b) => {
@@ -319,7 +347,12 @@ class BasePatcher {
     }
 
     public getPatchesByCaller(callerName: string) {
-        return patches[callerName] || [];
+        return patches[callerName]?.slice() || [];
+    }
+
+    public getPatches(item: object | null) {
+        const children = item && patchesByFunction.get(item);
+        if (children?.size) return {children: Array.from(children)};
     }
 
     public getOriginal<T extends FunctionType>(fn: T): T {

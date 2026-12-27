@@ -1,7 +1,5 @@
-import FormattableString from "@structs/string";
-
 import Logger from "@common/logger";
-import React from "@modules/react";
+import React, {type ComponentType, type ReactElement, type ReactNode, type RefObject} from "react";
 import ReactDOM from "@modules/reactdom";
 import {t} from "@common/i18n";
 import Settings from "@stores/settings";
@@ -14,19 +12,15 @@ import AddonErrorModal from "./modals/addonerrormodal";
 import ErrorBoundary from "./errorboundary";
 import TextElement from "./base/text";
 import ModalRoot from "./modals/root";
-// import ModalHeader from "./modals/header";
-// import ModalContent from "./modals/content";
-// import ModalFooter from "./modals/footer";
 
 import Root from "./modals/root.jsx";
 import ConfirmationModal, {type ConfirmationModalOptions} from "./modals/confirmation";
-// import Button from "./base/button";
-import CustomMarkdown from "./base/markdown";
 import ChangelogModal, {type ChangelogProps} from "./modals/changelog";
 import ModalStack, {generateKey} from "./modals/stack";
-import {Filters, getMangled} from "@webpack";
-import type {ComponentType, ReactElement, ReactNode, RefObject} from "react";
-import type AddonError from "@structs/addonerror";
+import {Filters, getBySource} from "@webpack";
+import AddonError from "@structs/addonerror";
+import AddonErrorsStore from "@stores/addonerrors";
+import SimpleMarkdownExt from "@structs/markdown";
 
 
 const queue: Array<() => void> = [];
@@ -44,18 +38,18 @@ export default class Modals {
 
     static _ModalActions: ModalActions;
     static get ModalActions() {
-        // currently the module is unmangled, but keeping this incase it gets mangled again
-        return this._ModalActions ??= getMangled("?.stackNextByDefault", {
-            openModal: Filters.byStrings("?.stackNextByDefault"),
-            closeModal: Filters.byStrings(".setState", ".getState()["),
-            closeAllModals: Filters.byStrings(".getState();for")
-        }, {
+        return this._ModalActions ??= getBySource(["?.stackNextByDefault"], {
+            map: {
+                openModal: Filters.byStrings("?.stackNextByDefault"),
+                closeModal: Filters.byStrings(".setState", ".getState()["),
+                closeAllModals: Filters.byStrings(".key,", "getState();")
+            },
             firstId: 192308,
             cacheId: "betterdiscord-modals"
         }) as ModalActions;
     }
 
-    static default(title: string, content: string | ReactElement | ReactElement[] | HTMLElement | Array<string | ReactElement>, buttons: Array<{danger?: boolean; label: string; action: (e?: MouseEvent) => void;}> = []) {
+    static default(title: string, content: string | ReactElement | readonly ReactElement[] | HTMLElement | ReadonlyArray<string | ReactElement>, buttons: Array<{danger?: boolean; label: string; action: (e?: MouseEvent) => void;}> = []) {
         const modal = DOMManager.parseHTML(`<div class="bd-modal-wrapper theme-dark">
                 <div class="bd-backdrop backdrop-1wrmKB"></div>
                 <div class="bd-modal modal-1UGdnR">
@@ -148,27 +142,17 @@ export default class Modals {
         }
     }
 
-    static alert(title: string, content: (string | ReactElement | Array<string | ReactElement>)) {
+    static alert(title: string, content: (string | ReactElement | ReadonlyArray<string | ReactElement>)) {
         this.showConfirmationModal(title, content, {cancelText: null});
     }
 
     /**
      * Shows a generic but very customizable confirmation modal with optional confirm and cancel callbacks.
-     * @param {string} title - title of the modal
-     * @param {(string|ReactElement|Array<string|ReactElement>)} children - a single or mixed array of react elements and strings. Everything is wrapped in Discord's `Markdown` component so strings will show and render properly.
-     * @param {object} [options] - options to modify the modal
-     * @param {boolean} [options.danger=false] - whether the main button should be red or not
-     * @param {string} [options.confirmText=Okay] - text for the confirmation/submit button
-     * @param {string|null} [options.cancelText=Cancel] - text for the cancel button
-     * @param {callable} [options.onConfirm=NOOP] - callback to occur when clicking the submit button
-     * @param {callable} [options.onCancel=NOOP] - callback to occur when clicking the cancel button
-     * @param {callable} [options.onClose=NOOP] - callback to occur when exiting the modal
-     * @param {string} [options.key] - key used to identify the modal. If not provided, one is generated and returned
-     * @returns {string} - the key used for this modal
+     * @param title The title of the modal
+     * @param content A single or mixed array of react elements and strings. Everything is wrapped in Discord's `Markdown` component so strings will show and render properly.
+     * @returns The key used for this modal
      */
-    static showConfirmationModal(title: string, content: (string | ReactElement | Array<string | ReactElement>), options: ConfirmationModalOptions = {}) {
-        if (content instanceof FormattableString) content = content.toString();
-
+    static showConfirmationModal(title: string, content: (string | ReactElement | ReadonlyArray<string | ReactElement>), options: ConfirmationModalOptions = {}) {
         const emptyFunction = () => {};
         const {onClose = emptyFunction, onConfirm = emptyFunction, onCancel = emptyFunction, confirmText = t("Modals.okay"), cancelText = t("Modals.cancel"), danger = false, key = undefined, size = Root.Sizes.SMALL} = options;
 
@@ -179,15 +163,15 @@ export default class Modals {
             ].filter(Boolean) as any);
         }
 
-        if (!Array.isArray(content)) content = [content];
-        content = content.map(c => typeof (c) === "string" ? React.createElement(CustomMarkdown, null, c) : c);
+        let contentArray = Array.isArray(content) ? content : [content];
+        contentArray = contentArray.map(c => typeof (c) === "string" ? SimpleMarkdownExt.parseToReact(c) : c);
 
         const modalKey = this.openModal((props: any) => {
             return React.createElement(ErrorBoundary, {
                 onError: () => {
                     setTimeout(() => {
                         this.ModalActions.closeModal(modalKey);
-                        this.default(title, content, [
+                        this.default(title, contentArray, [
                             confirmText && {label: confirmText, action: onConfirm},
                             cancelText && {label: cancelText, action: onCancel, danger}
                         ].filter(Boolean) as any);
@@ -204,35 +188,48 @@ export default class Modals {
                 onCloseCallback: () => {
                     if (props?.transitionState === 2) onClose?.();
                 }
-            }, props), React.createElement(ErrorBoundary, {id: "showConfirmationModal", name: "Modals"}, content)));
+            }, props), React.createElement(ErrorBoundary, {id: "showConfirmationModal", name: "Modals"}, contentArray)));
         }, {modalKey: key});
         return modalKey;
     }
 
-    static showAddonErrors({plugins: pluginErrors = [], themes: themeErrors = []}: {plugins?: AddonError[]; themes?: AddonError[];}) {
-        if (!pluginErrors || !themeErrors || !this.shouldShowAddonErrors) return;
-        if (!pluginErrors.length && !themeErrors.length) return;
+    static addonErrorsOpen = false;
+    static showAddonError(error: AddonError) {
+        if (!this.shouldShowAddonErrors) return;
 
-        const options = {
-            pluginErrors: Array.isArray(pluginErrors) ? pluginErrors : [],
-            themeErrors: Array.isArray(themeErrors) ? themeErrors : []
-        };
-        this.openModal(props => {
-            return React.createElement(ErrorBoundary, {id: "showAddonErrors", name: "Modals"}, React.createElement(AddonErrorModal, Object.assign(options, props)));
+        // Add the error to the store
+        if (error.type === "theme") AddonErrorsStore.addThemeError(error);
+        else AddonErrorsStore.addPluginError(error);
+
+        // Don't have the modal open more than once, since the current one will just update
+        if (this.addonErrorsOpen) return;
+        this.addonErrorsOpen = true;
+
+        this.ModalActions.openModal((props: any) => {
+            return React.createElement(
+                ErrorBoundary,
+                {id: "showAddonErrors", name: "Modals"},
+                React.createElement(AddonErrorModal, {
+                    ...props
+                })
+            );
+        }, {
+            onCloseCallback: () => {
+                this.addonErrorsOpen = false;
+                AddonErrorsStore.clearErrors();
+            }
         });
     }
 
-    // TODO: move typing to changelog after converting
     static showChangelogModal(options: ChangelogProps = {}) {
         const key = this.openModal(props => {
-            return React.createElement(ErrorBoundary, {id: "showChangelogModal", name: "Modals"}, React.createElement(ChangelogModal, Object.assign(options, props)));
+            return React.createElement(ErrorBoundary, {id: "showChangelogModal", name: "Modals"}, React.createElement(ChangelogModal, Object.assign({}, options, props)));
         });
         return key;
     }
 
     /**
-     * Shows the guild join modal, to join invites
-     * @param {string} code
+     * Shows the guild join modal, to join invites.
      */
     static async showGuildJoinModal(code: string) {
         const tester = /\.gg\/(.*)$/;
@@ -262,17 +259,15 @@ export default class Modals {
         }
     }
 
-    static showAddonSettingsModal(name: string, panel: Element | string | (() => ReactNode) | ReactNode | ComponentType) {
-
-        let child = panel;
-        if (panel instanceof Node || typeof (panel) === "string") {
+    static createAddonSettingsContent(panel: Element | string | (() => ReactNode) | ReactNode | ComponentType): ReactNode {
+        let child: ReactNode | ComponentType = panel as ReactNode;
+        if (panel instanceof Node || typeof panel === "string") {
+            const element = panel;
             child = class ReactWrapper extends React.Component<any, {hasError: boolean;}> {
-                element: Element | string;
                 elementRef: RefObject<Element | string | null>;
                 constructor(props?: any) {
                     super(props);
                     this.elementRef = React.createRef();
-                    this.element = panel as (Element | string);
                     this.state = {hasError: false};
                 }
 
@@ -281,7 +276,7 @@ export default class Modals {
                 }
 
                 componentDidMount() {
-                    if (this.element instanceof Node) (this.elementRef as RefObject<Element>).current?.appendChild(this.element as Element);
+                    if (element instanceof Node) (this.elementRef as RefObject<Element>).current?.appendChild(element);
                 }
 
                 render() {
@@ -289,12 +284,17 @@ export default class Modals {
                     return React.createElement("div", {
                         className: "bd-addon-settings-wrap",
                         ref: this.elementRef,
-                        dangerouslySetInnerHTML: typeof (this.element) === "string" ? {__html: this.element} : undefined
+                        dangerouslySetInnerHTML: typeof element === "string" ? {__html: element} : undefined
                     });
                 }
             };
         }
-        if (typeof (child) === "function") child = React.createElement(child);
+        if (typeof child === "function") return React.createElement(child);
+        return child as ReactNode;
+    }
+
+    static showAddonSettingsModal(name: string, panel: Element | string | (() => ReactNode) | ReactNode | ComponentType) {
+        const child = this.createAddonSettingsContent(panel);
 
         const options = {
             className: "bd-addon-modal",
@@ -328,6 +328,5 @@ export default class Modals {
         return options.modalKey;
     }
 }
-
 
 Modals.makeStack();

@@ -10,7 +10,6 @@ const DefaultSettings = [
             {type: "switch", id: "voiceDisconnect", value: false},
             {type: "switch", id: "showToasts", value: true},
             {type: "switch", id: "mediaKeys", value: false},
-            {type: "switch", id: "bdContextMenu", value: true},
             {type: "switch", id: "themeAttributes", value: true},
             {type: "position", id: "notificationPosition", value: "top-right", inline: false, enableWith: "notificationEnabled"},
             {type: "switch", id: "notificationEnabled", value: true},
@@ -34,8 +33,7 @@ const DefaultSettings = [
         collapsible: true,
         shown: false,
         settings: [
-            {type: "switch", id: "bdAddonStore", value: true},
-            {type: "switch", id: "alwaysEnable", value: false},
+            {type: "switch", id: "alwaysEnable", value: true},
             {type: "switch", id: "addonEmbeds", value: true}
         ]
     },
@@ -46,8 +44,8 @@ const DefaultSettings = [
         shown: false,
         settings: [
             {type: "switch", id: "customcss", value: true},
-            {type: "switch", id: "liveUpdate", value: false},
-            {type: "dropdown", id: "openAction", value: "settings", options: [{value: "settings"}, {value: "detached"}, {value: "external"}, {value: "system"}]},
+            {type: "switch", id: "liveUpdate", value: true, enableWith: "customcss"},
+            {type: "dropdown", id: "openAction", value: "settings", options: [{value: "settings"}, {value: "detached"}, {value: "external"}, {value: "system"}], enableWith: "customcss"},
         ]
     },
     {
@@ -64,7 +62,8 @@ const DefaultSettings = [
             {type: "switch", id: "insertSpaces", value: false},
             {type: "number", id: "tabSize", min: 1, value: 4},
             {type: "number", id: "fontSize", min: 2, value: 14},
-            {type: "dropdown", id: "renderWhitespace", value: "selection", options: [{value: "none"}, {value: "all"}, {value: "selection"}]}
+            {type: "dropdown", id: "renderWhitespace", value: "selection", options: [{value: "none"}, {value: "all"}, {value: "selection"}]},
+            {type: "switch", id: "alwaysOnTop", value: false}
         ]
     },
     {
@@ -75,9 +74,12 @@ const DefaultSettings = [
         settings: [
             {type: "switch", id: "transparency", value: false},
             {type: "switch", id: "removeMinimumSize", value: false},
-            {type: "switch", id: "frame", value: false},
-            // MacOS exclusive
-            {type: "switch", id: "inAppTrafficLights", value: false, disabled: process.env.BETTERDISCORD_NATIVE_FRAME === "true", hidden: process.platform !== "darwin"}
+            {type: "switch", id: "frame", value: false, enableWith: "roundedCorners"},
+            {type: "switch", id: "roundedCorners", value: true, disableWith: "frame", hidden: process.platform === "darwin"},
+            {type: "switch", id: "acceptFirstMouse", value: false, hidden: process.platform !== "darwin"},
+            {type: "dropdown", id: "vibrancy", hidden: process.platform !== "darwin", value: "none", options: [{value: "none"}, {value: "titlebar"}, {value: "selection"}, {value: "menu"}, {value: "popover"}, {value: "sidebar"}, {value: "header"}, {value: "sheet"}, {value: "window"}, {value: "hud"}, {value: "fullscreen-ui"}, {value: "tooltip"}, {value: "content"}, {value: "under-window"}, {value: "under-page"}]},
+            {type: "dropdown", id: "visualEffectState", hidden: process.platform !== "darwin", value: "followWindow", options: [{value: "followWindow"}, {value: "active"}, {value: "inactive"}]},
+            {type: "dropdown", id: "backgroundMaterial", hidden: process.platform !== "win32", value: "auto", options: [{value: "auto"}, {value: "none"}, {value: "mica"}, {value: "acrylic"}, {value: "tabbed"}]}
         ]
     },
     {
@@ -92,7 +94,7 @@ const DefaultSettings = [
             {type: "switch", id: "reactDevTools", value: false, enableWith: "devTools"},
             {type: "switch", id: "inspectElement", value: false, enableWith: "devTools"},
             {type: "switch", id: "devToolsWarning", value: false, enableWith: "devTools"},
-            {type: "switch", id: "recovery", value: true, enableWith: "devTools"},
+            {type: "switch", id: "webpackSourceViewer", value: true, enableWith: "devTools"},
             {type: "switch", id: "canary", value: config.isCanary, hidden: true},
         ]
     }
@@ -152,7 +154,31 @@ if (config.isDevelopment) {
                     stickToMarkers: false
                 },
                 {name: "Keybind test", note: "Just testing it", type: "keybind", id: "keybindtest", value: ["Control", "H"]},
-                {name: "Color test", note: "Just testing it", type: "color", id: "colortest", value: "#ff0000", defaultValue: "#ffffff"},
+                {name: "Color test", note: "Just testing it", type: "color", id: "colortest", value: "#ff0000", defaultColor: "#ffffff"},
+                {
+                    name: "Table test",
+                    note: "Just testing it",
+                    type: "table",
+                    id: "tabletest",
+                    value: [
+                        {
+                            keyword: "test",
+                            mode: "test",
+                            ids: ["test1", "test2", "test3"],
+                            exactMatch: true,
+                            enabled: true
+                        }
+                    ],
+                    columns: {
+                        keyword: {type: "string", label: "Keyword"},
+                        mode: {type: "dropdown", label: "Mode", options: [{label: "Blacklist", value: "Blacklist"}, {label: "Whitelist", value: "Whitelist"}]},
+                        bool1: {type: "boolean", label: "Boolean 1"},
+                        bool2: {type: "boolean", label: "Boolean 2"},
+                        action: {type: "dropdown", label: "Action", options: [{label: "Toast", value: "Toast"}, {label: "Log", value: "Log"}, {label: "Ignore", value: "Ignore"}], enableWith: "enabled"},
+                        actions: {type: "multiselect", label: "Actions", options: [{label: "Toast", value: "Toast"}, {label: "Log", value: "Log"}, {label: "Ignore", value: "Ignore"}], enableWith: "enabled"},
+                        enabled: {type: "switch", label: "Enabled"}
+                    }
+                },
             ]
         } as SettingsCategory
     );
@@ -161,95 +187,177 @@ if (config.isDevelopment) {
 export default DefaultSettings;
 
 
-export type SettingType = "button" | "custom" | "switch" | "dropdown" | "switch" | "slider" | "color" | "text" | "position" | "radio" | "file" | "keybind" | "number";
+export type SettingType = "button" | "custom" | "switch" | "dropdown" | "switch" | "slider" | "color" | "text" | "position" | "radio" | "file" | "keybind" | "number" | "table";
 
-export interface SettingItem {
+export interface BaseSettingItem {
     type: SettingType;
+    /** An identifier used for callbacks */
     id: string;
-    value: unknown;
+    /** The visual name to display */
     name?: string;
+    /** The visual description to display */
     note?: string;
+    /** Whether this setting is disabled */
     disabled?: boolean;
+    /** The id of another setting that is required to use this one */
     enableWith?: string;
+    /** The id of another setting that disables this setting */
     disableWith?: string;
+    /** A value to use if no value is provided */
     defaultValue?: unknown;
+    /** Whether the input should render inline with the name (this is false by default for radio type) */
     inline?: boolean;
+    /** Whether the setting should be hidden */
     hidden?: boolean;
 }
 
-export interface SwitchSetting extends SettingItem {
-    type: "switch";
-    value: boolean;
+export interface ValueSettingItem<T> extends BaseSettingItem {
+    /** The current value of the setting */
+    value: T;
+    /** A callback run when the setting changes */
+    onChange?(value: T): void;
 }
 
-export interface DropdownSetting<T> extends SettingItem {
+export interface SwitchSetting extends ValueSettingItem<boolean> {
+    type: "switch";
+}
+
+export interface DropdownSetting<T> extends ValueSettingItem<T> {
     type: "dropdown";
-    value: T;
     options: Array<{id?: string; label: string; value: T;}>;
     style?: "transparent" | "default";
 }
 
-export interface SliderSetting extends SettingItem {
+export interface SliderSetting extends ValueSettingItem<number> {
     type: "slider";
-    value: number;
     min: number;
     max: number;
     step?: number;
-    units: string;
+    units?: string;
     markers: Array<(number | {label: string; value: number;})>;
 }
 
-export interface TextSetting extends SettingItem {
+export interface TextSetting extends ValueSettingItem<string> {
     type: "text";
-    value: string;
     placeholder?: string;
     maxLength?: number;
 }
 
-export interface RadioSetting<T> extends SettingItem {
-    type: "radio";
+export interface RadioOption<T> {
+    name: string;
     value: T;
+    description?: string;
+    color?: string;
+}
+
+export interface RadioSetting<T> extends ValueSettingItem<T> {
+    type: "radio";
     options: Array<{name: string, value: T, description: string;}>;
 }
 
-export interface KeybindSetting extends SettingItem {
+export interface KeybindSetting extends ValueSettingItem<string[]> {
     type: "keybind";
-    value: string[];
     clearable?: boolean;
     max?: number;
 }
 
-type HexString = `#${string}`;
-type Color = HexString | number;
-export interface ColorSetting extends SettingItem {
+export type HexString = `#${string}`;
+export type Color = HexString | number;
+export interface ColorSetting extends ValueSettingItem<Color> {
     type: "color";
-    value: Color;
     defaultValue?: Color;
     colors?: Color[];
 }
 
-export interface PositionSetting extends SettingItem {
+export type Position = "top-right" | "bottom-right" | "bottom-left" | "top-left";
+export interface PositionSetting extends ValueSettingItem<Position> {
     type: "position";
-    value: "top-right" | "bottom-right" | "bottom-left" | "top-left";
 }
 
-export interface NumberSetting extends SettingItem {
+export interface NumberSetting extends ValueSettingItem<number> {
     type: "number";
-    value: number;
     min: number;
     max: number;
     step?: number;
 }
 
-export interface FileSetting extends SettingItem {
+export interface SingleFileSetting extends ValueSettingItem<string> {
     type: "file";
-    value: string;
+    multiple?: false;
     clearable?: boolean;
     accept?: string;
-    multiple?: boolean;
+    actions?: {
+        clear?(): void;
+    };
 }
 
-export type Setting<T = any> = FileSetting | NumberSetting | PositionSetting | ColorSetting | KeybindSetting | RadioSetting<T> | TextSetting | SliderSetting | DropdownSetting<T> | SwitchSetting;
+export interface MultipleFileSetting extends ValueSettingItem<string[]> {
+    type: "file";
+    multiple: true;
+    clearable?: boolean;
+    accept?: string;
+    actions?: {
+        clear?(): void;
+    };
+}
+
+export type FileSetting = SingleFileSetting | MultipleFileSetting;
+
+export interface TableOption {
+    label: string;
+    value: string | number;
+    id?: string;
+    icon?: string;
+}
+
+export interface TableColumnBase {
+    label: string;
+    enableWith?: string;
+    width?: string;
+    align?: "start" | "center";
+    default?: TableCellValue;
+}
+
+export type TableColumn = TableColumnBase & (
+    | {
+        type: "string";
+        placeholder?: string;
+    }
+    | {
+        type: "array";
+        placeholder?: string;
+        placeholderFilled?: string;
+        invalidHint?: string;
+        validate?(value: string): boolean;
+    }
+    | {
+        type: "boolean" | "switch";
+    }
+    | {
+        type: "dropdown" | "multiselect";
+        options: TableOption[];
+        search?: boolean;
+    }
+);
+
+export type TableColumns = Record<string, TableColumn> | Array<TableColumn & {id: string;}>;
+
+export type TableCellValue = string | number | boolean | Array<string | number>;
+
+export type TableRow = Record<string, TableCellValue>;
+
+export interface TableSetting extends ValueSettingItem<TableRow[]> {
+    type: "table";
+    columns: TableColumns;
+    addLabel?: string;
+    itemName?: string | [string, string];
+}
+
+type BaseSetting<T = any> = FileSetting | NumberSetting | PositionSetting | ColorSetting | KeybindSetting | RadioSetting<T> | TextSetting | SliderSetting | DropdownSetting<T> | SwitchSetting | TableSetting;
+
+export type Setting<T = any> = Omit<BaseSetting<T>, "defaultValue"> & {
+    defaultValue?: never | unknown | any | T;
+};
 
 export interface SettingsCategory {
     type: "category";
@@ -257,5 +365,5 @@ export interface SettingsCategory {
     name?: string;
     collapsible: boolean;
     shown: boolean;
-    settings: SettingItem[];
+    settings: Setting[];
 }

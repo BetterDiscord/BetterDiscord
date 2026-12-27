@@ -1,12 +1,16 @@
 /* eslint-disable no-labels */
 
-import type {Webpack} from "discord";
+import type {Webpack} from "@typed/discord";
 import {bySource} from "./filter";
-import {getModule} from "./searching";
-import {getDefaultKey, makeException, shouldSkipModule, wrapFilter} from "./shared";
+import {getMatched, getModule} from "./searching";
+import {makeException, shouldSkipModule, wrapModuleFilter} from "./shared";
 import {webpackRequire} from "./require";
 import WebpackCache from "./cache";
+import {mapObject} from "@utils/object";
+import {getLazy, isFromLazySearch} from "./lazy";
+import cache from "@common/utils/cache";
 
+/** @deprecated 10/07/26 use the withKey option instead */
 export function* getWithKey(filter: Webpack.ExportedOnlyFilter, {target = null, ...rest}: Webpack.WithKeyOptions = {}) {
     yield target ??= getModule(exports =>
         Object.values(exports).some(filter),
@@ -32,134 +36,92 @@ export function getById<T extends object>(id: PropertyKey, options: Webpack.Opti
     return undefined;
 }
 
-function mapObject<T extends object>(module: any, mappers: Record<keyof T, Webpack.ExportedOnlyFilter>): T {
-    const mapped = {} as Partial<T>;
-
-    const moduleKeys = Object.keys(module);
-    const mapperKeys = Object.keys(mappers) as Array<keyof T>;
-
-    for (let i = 0; i < moduleKeys.length; i++) {
-        const searchKey = moduleKeys[i];
-        if (!Object.prototype.hasOwnProperty.call(module, searchKey)) continue;
-
-        for (let j = 0; j < mapperKeys.length; j++) {
-            const key = mapperKeys[j];
-            if (!Object.prototype.hasOwnProperty.call(mappers, key)) continue;
-            if (Object.prototype.hasOwnProperty.call(mapped, key)) continue;
-
-            if (mappers[key](module[searchKey])) {
-                Object.defineProperty(mapped, key, {
-                    get() {
-                        return module[searchKey];
-                    },
-                    set(value) {
-                        module[searchKey] = value;
-                    },
-                    enumerable: true,
-                    configurable: false
-                });
-            }
-        }
-    }
-
-    for (let i = 0; i < mapperKeys.length; i++) {
-        const key = mapperKeys[i];
-        if (!Object.prototype.hasOwnProperty.call(mapped, key)) {
-            Object.defineProperty(mapped, key, {
-                value: undefined,
-                enumerable: true,
-                configurable: false
-            });
-        }
-    }
-
-    Object.defineProperty(mapped, Symbol("betterdiscord.getMangled"), {
-        value: module,
-        configurable: false
-    });
-
-    return mapped as T;
-}
-
+/** @deprecated 10/07/26 use the map option instead */
 export function getMangled<T extends object>(
-    filter: Webpack.Filter | string | RegExp | number,
+    filter: Webpack.ModuleFilter | string | RegExp | Array<string | RegExp> | number,
     mappers: Record<keyof T, Webpack.ExportedOnlyFilter>,
-    options: Webpack.Options = {}
+    options: Webpack.MangledOptions = {}
 ): T {
     if (typeof filter === "string" || filter instanceof RegExp) {
         filter = bySource(filter);
     }
+    else if (Array.isArray(filter)) {
+        filter = bySource(...filter);
+    }
+
+    options.raw ??= options.mapDeclarations ?? false;
 
     let module = typeof filter === "number" ? getById(filter, options) : getModule<any>(filter, options);
     if (!module) return {} as T;
-    if (options.raw) module = module.exports;
+
+    if (options.raw) module = module[options.mapDeclarations ? "declarations" : "exports"];
 
     return mapObject(module, mappers);
 }
 
-export function bulkGetMatched<T>(module: Webpack.Module<any>, options: Webpack.BulkQueries): T | undefined {
-    const {filter, defaultExport = true, searchExports = false, searchDefault = true, raw = false, map} = options;
-
-    if (filter(module.exports, module, module.id)) {
-        const trueItem = map ? mapObject(module.exports, map) : raw ? module : module.exports;
-        return trueItem;
+/** @deprecated 10/07/26 use the map option instead */
+export async function getMangledLazy<T extends object>(
+    filter: Webpack.ModuleFilter | string | RegExp | Array<string | RegExp>,
+    mappers: Record<keyof T, Webpack.ExportedOnlyFilter>,
+    options: Webpack.LazyMangledOptions = {}
+): Promise<T> {
+    if (typeof filter === "string" || filter instanceof RegExp) {
+        filter = bySource(filter);
+    }
+    else if (Array.isArray(filter)) {
+        filter = bySource(...filter);
     }
 
-    let defaultKey: string | undefined;
-    const exportKeys: string[] = [];
-    if (searchExports) exportKeys.push(...Object.keys(module.exports));
-    else if (searchDefault && (defaultKey = getDefaultKey(module))) exportKeys.push(defaultKey);
+    options.raw ??= options.mapDeclarations ?? false;
 
-    for (const key of exportKeys) {
-        const exported = module.exports[key];
+    let module = await getLazy<any>(filter, options);
+    if (!module) return {} as T;
 
-        if (shouldSkipModule(exported)) continue;
+    if (options.raw) module = module[options.mapDeclarations ? "declarations" : "exports"];
 
-        if (filter(exported, module, module.id)) {
-            let value: any;
-
-            if (!defaultExport && defaultKey === key) {
-                value = map ? mapObject(module.exports, map) : raw ? module : module.exports;
-            }
-            else {
-                value = map ? mapObject(raw ? module.exports : exported, map) : raw ? module : exported;
-            }
-
-            return value;
-        }
-    }
+    return mapObject(module, mappers);
 }
 
 export function getBulk<T extends any[]>(...queries: Webpack.BulkQueries[]): T {
     const returnedModules = Array(queries.length) as T;
     if (queries.length === 0) return returnedModules;
 
-    queries = queries.map((query, i) => ({
-        ...query,
-        filter: wrapFilter(query.filter),
-        cacheId: query.cacheId || (query.cacheId === null ? undefined : WebpackCache.getIdFromStack(i))
-    }));
+    let shouldExitEarly = true;
+    queries = queries.map((query, i) => {
+        if (query.all) shouldExitEarly = false;
 
-    const shouldExitEarly = queries.every((m) => !m.all);
-    const shouldExit = () => shouldExitEarly && queries.every((_, index) => index in returnedModules);
+        return {
+            ...query,
+            filter: wrapModuleFilter(query.filter),
+            cacheId: query.cacheId || (query.cacheId === null ? undefined : WebpackCache.getIdFromStack(i))
+        };
+    });
+
+    let count = 0;
+    const shouldExit = () => shouldExitEarly && count === queries.length;
 
     // Check the firstId for each query
     for (let i = 0; i < queries.length; i++) {
-        const {firstId} = queries[i];
+        const {firstId, filter} = queries[i];
         if (!firstId) continue;
 
         const module = webpackRequire.c[firstId];
         if (!module) continue;
 
-        const matched = bulkGetMatched(module, queries[i]);
-        if (matched) returnedModules[i] = matched;
+        const matched = getMatched(module, filter, queries[i]);
+        if (matched) {
+            count++;
+            returnedModules[i] = matched;
+        }
     }
 
     if (shouldExit()) return returnedModules;
 
     // Check if modules are cached
     for (let i = 0; i < queries.length; i++) {
-        const {all, cacheId} = queries[i];
+        if (i in returnedModules) continue;
+
+        const {all, cacheId, filter} = queries[i];
         if (all || !cacheId) continue;
 
         const id = WebpackCache.get(cacheId);
@@ -168,8 +130,11 @@ export function getBulk<T extends any[]>(...queries: Webpack.BulkQueries[]): T {
         const module = webpackRequire.c[id];
         if (!module) continue;
 
-        const matched = bulkGetMatched(module, queries[i]);
-        if (matched) returnedModules[i] = matched;
+        const matched = getMatched(module, filter, queries[i]);
+        if (matched) {
+            count++;
+            returnedModules[i] = matched;
+        }
     }
 
     if (shouldExit()) return returnedModules;
@@ -180,15 +145,16 @@ export function getBulk<T extends any[]>(...queries: Webpack.BulkQueries[]): T {
         if (shouldSkipModule(module.exports)) continue;
 
         for (let index = 0; index < queries.length; index++) {
-            const {all = false, cacheId} = queries[index];
+            const {all = false, cacheId, filter} = queries[index];
             if (!all && index in returnedModules) {
                 continue;
             }
 
-            const matched = bulkGetMatched(module, queries[index]);
+            const matched = getMatched(module, filter, queries[index]);
             if (!matched) continue;
 
             if (!all) {
+                count++;
                 returnedModules[index] = matched;
                 if (cacheId) WebpackCache.set(cacheId, keys[i]);
 
@@ -201,20 +167,30 @@ export function getBulk<T extends any[]>(...queries: Webpack.BulkQueries[]): T {
         }
     }
 
-    for (let index = 0; index < queries.length; index++) {
-        const query = queries[index];
-        const exists = index in returnedModules;
+    if (!isFromLazySearch()) {
+        for (let index = 0; index < queries.length; index++) {
+            const query = queries[index];
+            const exists = index in returnedModules;
 
-        if (query.fatal) {
-            if (query.all && (!Array.isArray(returnedModules[index]) || returnedModules[index].length === 0)) {
+            if (query.map) {
+                if (!exists) {
+                    if (query.fatal) throw makeException();
+
+                    returnedModules[index] = {};
+                }
+            }
+            else if (query.all) {
+                if ((!exists || returnedModules[index].length === 0) && query.fatal) {
+                    throw makeException();
+                }
+
+                if (!exists) {
+                    returnedModules[index] = [];
+                }
+            }
+            else if (!exists && query.fatal) {
                 throw makeException();
             }
-
-            if (!exists) throw makeException();
-        }
-
-        if (query.map && !exists) {
-            returnedModules[index] = {};
         }
     }
 
@@ -226,4 +202,17 @@ export function getBulkKeyed<T extends object>(queries: Record<keyof T, Webpack.
     return Object.fromEntries(
         Object.keys(queries).map((key, index) => [key, modules[index]])
     ) as T;
+}
+
+export function getProxy<T extends object>(filter: Webpack.ModuleFilter, options: Webpack.ProxyOptions = {}): T {
+    return cache.proxy(() => getModule<T>(filter, {...options, fatal: true})!, options.typeofIsObject);
+}
+
+/** @deprecated 10/07/26 use the map option instead */
+export function getMangledProxy<T extends object>(
+    filter: Webpack.ModuleFilter | string | RegExp | Array<string | RegExp> | number,
+    mappers: Record<keyof T, Webpack.ExportedOnlyFilter>,
+    options: Webpack.MangledOptions = {}
+): T {
+    return cache.proxy(() => getMangled<T>(filter, mappers, {...options, fatal: true}));
 }
