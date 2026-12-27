@@ -18,6 +18,9 @@ export interface GenericPatch {
     revert: () => void;
     counter: number;
     children: GenericChildPatch[];
+    before: GenericChildPatch[];
+    instead: GenericChildPatch[];
+    after: GenericChildPatch[];
 }
 
 export interface Patch<M extends object, K extends StringKeys<M>> extends GenericPatch {
@@ -57,6 +60,7 @@ export interface PatchOptions {
 export default class Patcher {
 
     private static _patches: GenericPatch[] = [];
+    private static _patchMap = new WeakMap<object, Map<string, GenericPatch>>();
     static get patches() {return this._patches || (this._patches = []);}
 
     /**
@@ -94,12 +98,19 @@ export default class Patcher {
         return null;
     }
 
+    private static syncChildLists(patch: GenericPatch) {
+        patch.before = patch.children.filter(c => c.type === "before");
+        patch.instead = patch.children.filter(c => c.type === "instead");
+        patch.after = patch.children.filter(c => c.type === "after");
+    }
+
     static makeOverride<M extends object, K extends StringKeys<M>>(patch: Patch<M, K>) {
         return function BDPatcher(this: any, ...args: any[]) {
-            let returnValue: unknown;
+            if (!patch.children.length) return patch.originalFunction.apply(this, args);
 
-            if (!patch.children || !patch.children.length) return patch.originalFunction.apply(this, args);
-            for (const superPatch of patch.children.filter(c => c.type === "before")) {
+            const befores = patch.before;
+            for (let i = 0; i < befores.length; i++) {
+                const superPatch = befores[i];
                 try {
                     superPatch.callback(this, args);
                 }
@@ -108,8 +119,11 @@ export default class Patcher {
                 }
             }
 
-            const insteads = patch.children.filter(c => c.type === "instead");
-            if (!insteads.length) {returnValue = patch.originalFunction.apply(this, args);}
+            let returnValue: unknown;
+            const insteads = patch.instead;
+            if (!insteads.length) {
+                returnValue = patch.originalFunction.apply(this, args);
+            }
             else {
                 const getPatch = (index: number) => {
                     const insteadPatch = insteads[index];
@@ -136,7 +150,9 @@ export default class Patcher {
                 getPatch(0).apply(this, args);
             }
 
-            for (const slavePatch of patch.children.filter(c => c.type === "after")) {
+            const afters = patch.after;
+            for (let i = 0; i < afters.length; i++) {
+                const slavePatch = afters[i];
                 try {
                     const tempReturn = slavePatch.callback(this, args, returnValue);
                     if (typeof (tempReturn) !== "undefined") returnValue = tempReturn;
@@ -150,6 +166,7 @@ export default class Patcher {
     }
 
     static rePatch<M extends object, K extends StringKeys<M>>(patch: Patch<M, K>) {
+        this.syncChildLists(patch);
         const override = this.makeOverride(patch) as M[K];
         patch.proxyFunction = override;
         patch.module[patch.functionName] = override;
@@ -166,14 +183,26 @@ export default class Patcher {
                 patch.module[patch.functionName] = patch.originalFunction;
                 patch.proxyFunction = undefined;
                 patch.children = [];
+                patch.before = [];
+                patch.instead = [];
+                patch.after = [];
             },
             counter: 0,
-            children: []
+            children: [],
+            before: [],
+            instead: [],
+            after: []
         };
         patch.proxyFunction = module[functionName] = this.makeOverride(patch) as M[K];
         Object.assign(module[functionName] as any, patch.originalFunction);
         (module[functionName] as any).__originalFunction = patch.originalFunction;
         (module[functionName] as any).toString = () => patch.originalFunction.toString();
+        let byName = this._patchMap.get(module);
+        if (!byName) {
+            byName = new Map();
+            this._patchMap.set(module, byName);
+        }
+        byName.set(functionName, patch);
         this.patches.push(patch);
         return patch;
     }
@@ -269,7 +298,7 @@ export default class Patcher {
         const displayName = options.displayName || (module as any).displayName || (module as any).name || (module.constructor as any)?.displayName || module.constructor?.name || "anonymous";
 
         const patchId = `${displayName}.${functionName}`;
-        const patch: Patch<M, K> = (this.patches.find(p => p.module == module && p.functionName == functionName) || this.makePatch(module, functionName, patchId)) as Patch<M, K>;
+        const patch: Patch<M, K> = (this._patchMap.get(module)?.get(functionName) || this.makePatch(module, functionName, patchId)) as Patch<M, K>;
         if (!patch.proxyFunction) this.rePatch<M, K>(patch);
         const child: GenericChildPatch = {
             caller,
@@ -283,16 +312,23 @@ export default class Patcher {
                 if (index === -1) return;
 
                 patch.children.splice(index, 1);
+                patch[type] = patch[type].filter(cpatch => cpatch.id !== child.id);
 
                 if (patch.children.length <= 0) {
-                    const patchNum = this.patches.findIndex(p => p.module == module && p.functionName == functionName);
+                    const patchNum = this.patches.indexOf(patch);
                     if (patchNum < 0) return;
                     this.patches[patchNum].revert();
                     this.patches.splice(patchNum, 1);
+                    const byName = this._patchMap.get(module);
+                    if (byName?.get(functionName) === patch) {
+                        byName.delete(functionName);
+                        if (byName.size === 0) this._patchMap.delete(module);
+                    }
                 }
             }
         };
         patch.children.push(child);
+        patch[type] = [...patch[type], child];
         patch.counter++;
         return child.unpatch;
     }
