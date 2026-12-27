@@ -373,6 +373,23 @@
             }
         }
     },
+    "ThemeSettings": {
+        "reset": "",
+        "resetSetting": "",
+        "resetAll": "",
+        "resetAllTitle": "",
+        "resetAllMessage": "",
+        "invalid": "",
+        "notEnabled": "",
+        "custom": "",
+        "unit": "",
+        "localImage": "",
+        "removeImage": "",
+        "imageNotImage": "",
+        "imageTooLarge": "",
+        "imageUnreadable": "",
+        "imageMissing": ""
+    },
     "CustomCSS": {
         "confirmationText": "사용자 지정 CSS에 저장되지 않은 수정사항이 있습니다. 이 창을 닫으면 모든 수정이 취소됩니다",
         "update": "업데이트",
@@ -454,9 +471,18 @@
         "updateButton": "업데이트!"
     },
     "Settings": {
+        "browse": "",
         "customColor": "사용자 지정 색상",
+        "defaultColor": "",
+        "eyedropper": "",
+        "hex": "",
+        "hue": "",
+        "opacity": "",
+        "presetColors": "",
         "resetSettings": "설정 초기화",
-        "resetSettingsWarning": "설정을 초기화하면 모든 설정이 원래 상태로 돌아가며, 이는 되돌릴 수 없습니다."
+        "resetSettingsWarning": "설정을 초기화하면 모든 설정이 원래 상태로 돌아가며, 이는 되돌릴 수 없습니다.",
+        "saturationBrightness": "",
+        "saturationBrightnessValue": ""
     },
     "Socials": {
         "twitter": "팔로우하기!",

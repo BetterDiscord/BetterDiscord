@@ -394,6 +394,23 @@
             }
         }
     },
+    "ThemeSettings": {
+        "reset": "",
+        "resetSetting": "",
+        "resetAll": "",
+        "resetAllTitle": "",
+        "resetAllMessage": "",
+        "invalid": "",
+        "notEnabled": "",
+        "custom": "",
+        "unit": "",
+        "localImage": "",
+        "removeImage": "",
+        "imageNotImage": "",
+        "imageTooLarge": "",
+        "imageUnreadable": "",
+        "imageMissing": ""
+    },
     "CustomCSS": {
         "confirmationText": "Masz niezapisane zmiany w swoim niestandardowym kodzie CSS. Zamknięcie tego okienka spowoduje odrzucenie wszystkich zmian.",
         "update": "Zaktualizuj",
@@ -481,9 +498,18 @@
         "updateButton": "Zaktualizuj"
     },
     "Settings": {
+        "browse": "",
         "customColor": "Własny kolor",
+        "defaultColor": "",
+        "eyedropper": "",
+        "hex": "",
+        "hue": "",
+        "opacity": "",
+        "presetColors": "",
         "resetSettings": "Przywróć ustawienia domyślne",
-        "resetSettingsWarning": "Resetowanie ustawień zwraca je do stanu oryginalnego, nie możesz tego później cofnąć."
+        "resetSettingsWarning": "Resetowanie ustawień zwraca je do stanu oryginalnego, nie możesz tego później cofnąć.",
+        "saturationBrightness": "",
+        "saturationBrightnessValue": ""
     },
     "Socials": {
         "twitter": "Obserwuj nas!",

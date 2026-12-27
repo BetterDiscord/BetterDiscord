@@ -373,6 +373,23 @@
             }
         }
     },
+    "ThemeSettings": {
+        "reset": "重設為預設值",
+        "resetSetting": "將 {{name}} 重設為預設值",
+        "resetAll": "全部重設",
+        "resetAllTitle": "重設所有設定？",
+        "resetAllMessage": "{{name}} 的所有設定將回復為佈景主題的預設值。此操作無法復原。",
+        "invalid": "輸入值無效，將保留先前的值。",
+        "notEnabled": "{{name}} 尚未啟用，因此無法變更其設定。",
+        "custom": "自訂",
+        "unit": "{{name}} 的單位",
+        "localImage": "本機圖片",
+        "removeImage": "移除圖片",
+        "imageNotImage": "此檔案不是 BetterDiscord 可使用的圖片。請選擇 PNG、JPEG、GIF、WebP、AVIF 或 SVG 檔案。",
+        "imageTooLarge": "此圖片超過 {{size}} MB。請選擇較小的圖片。",
+        "imageUnreadable": "BetterDiscord 無法讀取或複製此檔案。",
+        "imageMissing": "您選擇的圖片已遺失，因此佈景主題將使用預設圖片。請重新選擇或重設。"
+    },
     "CustomCSS": {
         "confirmationText": "您還有未儲存的更改，關閉此視窗將失去所有對客製化 CSS 所做的更改。",
         "update": "更新",
@@ -454,9 +471,18 @@
         "updateButton": "更新！"
     },
     "Settings": {
+        "browse": "瀏覽",
         "customColor": "自訂顏色",
+        "defaultColor": "預設",
+        "eyedropper": "從畫面中選取顏色",
+        "hex": "十六進位",
+        "hue": "色相",
+        "opacity": "不透明度",
+        "presetColors": "預設顏色",
         "resetSettings": "重設設定",
-        "resetSettingsWarning": "即將讓您的所有設定回到原始狀態，此操作無法復原。"
+        "resetSettingsWarning": "即將讓您的所有設定回到原始狀態，此操作無法復原。",
+        "saturationBrightness": "飽和度與亮度",
+        "saturationBrightnessValue": "飽和度 {{saturation}}%、亮度 {{brightness}}%"
     },
     "Socials": {
         "twitter": "跟隨我們！",
@@ -474,26 +500,26 @@
         "joinSupport": "加入技術支援伺服器！"
     },
     "ErrorBoundary": {
-        "title": "",
+        "title": "發生錯誤",
         "description": {
-            "default": "",
-            "named": "",
-            "keybind": "",
-            "namedKeybind": ""
+            "default": "無法顯示此元件。按一下此訊息以開啟主控台查看詳細資訊。",
+            "named": "無法顯示來自 {{name}} 的此元件。按一下此訊息以開啟主控台查看詳細資訊。",
+            "keybind": "無法顯示此元件。按一下此訊息或按下 {{keybind}} 以開啟主控台查看詳細資訊。",
+            "namedKeybind": "無法顯示來自 {{name}} 的此元件。按一下此訊息或按下 {{keybind}} 以開啟主控台查看詳細資訊。"
         },
         "short": {
-            "default": "",
-            "named": ""
+            "default": "有功能發生錯誤",
+            "named": "{{name}} 發生錯誤"
         },
-        "retry": "",
-        "copy": "",
-        "copied": ""
+        "retry": "重試",
+        "copy": "複製錯誤",
+        "copied": "已複製"
     },
     "KeyboardShortcut": {
-        "command": "",
-        "option": "",
-        "shift": "",
-        "control": ""
+        "command": "Command",
+        "option": "Option",
+        "shift": "Shift",
+        "control": "Control"
     },
     "Table": {
         "search": "搜尋",

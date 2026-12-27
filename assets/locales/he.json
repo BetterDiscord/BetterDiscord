@@ -387,6 +387,23 @@
             }
         }
     },
+    "ThemeSettings": {
+        "reset": "",
+        "resetSetting": "",
+        "resetAll": "",
+        "resetAllTitle": "",
+        "resetAllMessage": "",
+        "invalid": "",
+        "notEnabled": "",
+        "custom": "",
+        "unit": "",
+        "localImage": "",
+        "removeImage": "",
+        "imageNotImage": "",
+        "imageTooLarge": "",
+        "imageUnreadable": "",
+        "imageMissing": ""
+    },
     "CustomCSS": {
         "confirmationText": "יש לך שינויים שלא נשמרו ב-CSS המותאם אישית שלך. סגירת חלון זה תגרום לאיבוד כל השינויים הללו.",
         "update": "עדכן",
@@ -472,9 +489,18 @@
         "updateButton": "העדכון!"
     },
     "Settings": {
+        "browse": "",
         "customColor": "צבע מותאם אישית",
+        "defaultColor": "",
+        "eyedropper": "",
+        "hex": "",
+        "hue": "",
+        "opacity": "",
+        "presetColors": "",
         "resetSettings": "איפוס הגדרות",
-        "resetSettingsWarning": "איפוס ההגדרות שלך מחזיר את כולן למצב המקורי, לא ניתן לבטל פעולה זו."
+        "resetSettingsWarning": "איפוס ההגדרות שלך מחזיר את כולן למצב המקורי, לא ניתן לבטל פעולה זו.",
+        "saturationBrightness": "",
+        "saturationBrightnessValue": ""
     },
     "Socials": {
         "twitter": "עקבו אחרינו!",
