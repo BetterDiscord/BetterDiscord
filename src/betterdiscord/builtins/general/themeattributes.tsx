@@ -14,6 +14,15 @@ type MessageGroupingSubscriber = (listener: MessageGroupingListener) => ReturnTy
 
 const MessageGroupingEvents = createContext<MessageGroupingSubscriber>(() => () => {});
 
+const avatarSizes = [128, 256, 512, 1024, 2048, 4096];
+
+function setAvatarUrls(src: string, style: Record<string, string>) {
+    const prefix = src.replace(/\d+$/, "");
+    for (const size of avatarSizes) {
+        style[`--avatar-url-${size}`] = `url(${prefix === src ? src : prefix + size})`;
+    }
+}
+
 export default new class ThemeAttributes extends Builtin {
     get name() {return "ThemeAttributes";}
     get category() {return "general";}
@@ -277,11 +286,7 @@ export default new class ThemeAttributes extends Builtin {
 
                         if (!pfp?.props?.src || pfp.props.src.startsWith("data:")) return ret;
 
-                        pfp.props.style ??= {};
-
-                        for (const size of [128, 256, 512, 1024, 2048, 4096]) {
-                            pfp.props.style[`--avatar-url-${size}`] = `url(${pfp.props.src.replace(/\d+$/, String(size))})`;
-                        }
+                        setAvatarUrls(pfp.props.src, pfp.props.style ??= {});
 
                         return ret;
                     },
@@ -305,11 +310,7 @@ export default new class ThemeAttributes extends Builtin {
 
             if (!pfp?.props?.src || pfp.props.src.startsWith("data:")) return;
 
-            pfp.props.style ??= {};
-
-            for (const size of [128, 256, 512, 1024, 2048, 4096]) {
-                pfp.props.style[`--avatar-url-${size}`] = `url(${pfp.props.src.replace(/\d+$/, String(size))})`;
-            }
+            setAvatarUrls(pfp.props.src, pfp.props.style ??= {});
         });
     }
 
