@@ -55,10 +55,13 @@ export function parseThemeSettings(source: string): ThemeSettingsResult {
     const winners: ScannedPropertyRule[] = [];
 
     const copiesByName = new Map<string, ScannedPropertyRule[]>();
-    for (const rule of properties) {
-        const copies = copiesByName.get(rule.property) ?? [];
-        copies.push(rule);
-        copiesByName.set(rule.property, copies);
+    const ruleIndex = new Map<ScannedPropertyRule, number>();
+    for (let i = 0; i < properties.length; i++) {
+        const rule = properties[i];
+        ruleIndex.set(rule, i);
+        const copies = copiesByName.get(rule.property);
+        if (copies) copies.push(rule);
+        else copiesByName.set(rule.property, [rule]);
     }
 
     for (const [property, copies] of copiesByName) {
@@ -68,7 +71,15 @@ export function parseThemeSettings(source: string): ThemeSettingsResult {
     }
 
     // A setting sits where its winning copy sits in the file
-    winners.sort((a, b) => properties.indexOf(a) - properties.indexOf(b));
+    winners.sort((a, b) => ruleIndex.get(a)! - ruleIndex.get(b)!);
+
+    const declarationsByProperty = new Map<string, ScannedDeclaration[]>();
+    for (let i = 0; i < declarations.length; i++) {
+        const declaration = declarations[i];
+        const list = declarationsByProperty.get(declaration.property);
+        if (list) list.push(declaration);
+        else declarationsByProperty.set(declaration.property, [declaration]);
+    }
 
     const settings: ThemeSetting[] = [];
     const rootValues: RootValue[] = [];
@@ -77,9 +88,10 @@ export function parseThemeSettings(source: string): ThemeSettingsResult {
         if (!setting) continue;
 
         settings.push(setting);
-        const override = findOverrides(setting, declarations);
-        if (override) warnings.push(override);
-        rootValues.push(...findRootValues(setting, declarations));
+        const propDeclarations = declarationsByProperty.get(setting.property);
+        if (!propDeclarations) continue;
+
+        collectDeclarationDiagnostics(setting, propDeclarations, warnings, rootValues);
     }
 
     // Warnings follow the file, the way a theme dev reads it
@@ -348,38 +360,41 @@ function outsideRangeMessage(setting: ThemeSetting) {
 const weakSelectors = new Set([":root", "html"]);
 
 /**
- * Finds the places where the theme sets a setting's variable in a way that beats BD's `:root` rule, so the
- * user's value wouldn't show there. Those are `!important`, a selector stronger than `:root`, a rule nested in
- * another rule or in `@scope`, and any element below the root.
+ * Collects override warnings and plain `:root` / `html` values whose text differs from `initial-value` in one pass
+ * over the setting's declarations. Overrides are `!important`, selectors stronger than `:root`, nested rules,
+ * rules inside `@scope`, and any element below the root.
  */
-function findOverrides(setting: ThemeSetting, declarations: ScannedDeclaration[]): ThemeSettingWarning | null {
+function collectDeclarationDiagnostics(
+    setting: ThemeSetting,
+    declarations: ScannedDeclaration[],
+    warnings: ThemeSettingWarning[],
+    rootValues: RootValue[]
+) {
     const places: string[] = [];
+    const initialCollapsed = collapseWhitespace(setting.initialValue);
 
-    for (const declaration of declarations) {
-        if (declaration.property !== setting.property) continue;
+    for (let i = 0; i < declarations.length; i++) {
+        const declaration = declarations[i];
         if (isInKeyframes(declaration)) continue;
 
         const reason = overrideReason(declaration);
-        if (reason) places.push(`line ${declaration.line} (${reason})`);
+        if (reason) {
+            places.push(`line ${declaration.line} (${reason})`);
+        }
+        else if (collapseWhitespace(declaration.value) !== initialCollapsed) {
+            rootValues.push({property: declaration.property, value: declaration.value, line: declaration.line});
+        }
     }
 
-    if (!places.length) return null;
+    if (!places.length) return;
 
     const shown = places.slice(0, 3).join(", ");
     const more = places.length > 3 ? ` and ${places.length - 3} more` : "";
-    return {
+    warnings.push({
         property: setting.property,
         line: setting.line,
         message: `is also set where it beats BD's \`:root\` rule, so the user's value won't show there: ${shown}${more}. Leave the default to \`initial-value\`, or set it on \`:root\` without \`!important\`.`
-    };
-}
-
-/** The plain `:root` and `html` declarations of a setting's variable whose text differs from its `initial-value`. */
-function findRootValues(setting: ThemeSetting, declarations: ScannedDeclaration[]): RootValue[] {
-    return declarations
-        .filter(d => d.property === setting.property && !isInKeyframes(d) && !overrideReason(d))
-        .filter(d => collapseWhitespace(d.value) !== collapseWhitespace(setting.initialValue))
-        .map(d => ({property: d.property, value: d.value, line: d.line}));
+    });
 }
 
 function isInKeyframes(declaration: ScannedDeclaration) {

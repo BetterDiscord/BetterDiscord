@@ -53,12 +53,19 @@ const enum Char {
     CloseParenthesis = 41,
     Asterisk = 42,
     Slash = 47,
+    Dash = 45,
     Colon = 58,
     Semicolon = 59,
     At = 64,
+    UpperL = 76,
+    UpperR = 82,
+    UpperU = 85,
     OpenBracket = 91,
     Backslash = 92,
     CloseBracket = 93,
+    LowerL = 108,
+    LowerR = 114,
+    LowerU = 117,
     OpenBrace = 123,
     CloseBrace = 125
 }
@@ -144,11 +151,16 @@ class Scanner {
      * may hold `;`, `{` and `}`, as in a data URI. Returns -1 when there's no unquoted `url(` here.
      */
     findEndOfUnquotedUrl(index: number) {
-        if (this.source.slice(index, index + 4).toLowerCase() !== "url(") return -1;
+        const c0 = this.source.charCodeAt(index);
+        if (c0 !== Char.LowerU && c0 !== Char.UpperU) return -1;
+        const c1 = this.source.charCodeAt(index + 1);
+        if (c1 !== Char.LowerR && c1 !== Char.UpperR) return -1;
+        const c2 = this.source.charCodeAt(index + 2);
+        if (c2 !== Char.LowerL && c2 !== Char.UpperL) return -1;
+        if (this.source.charCodeAt(index + 3) !== Char.OpenParenthesis) return -1;
 
         // `url` must start a token, so `myurl(` is just a function
-        const before = this.source.charCodeAt(index - 1);
-        if (index > 0 && /[\w-]/.test(String.fromCharCode(before))) return -1;
+        if (index > 0 && /[\w-]/.test(this.source[index - 1])) return -1;
 
         const start = this.skipWhitespaceOnly(index + 4);
         const first = this.source.charCodeAt(start);
@@ -172,7 +184,7 @@ class Scanner {
      * the comments from the text. With `nestBraces`, a `{` opens a block whose `}` doesn't stop the read,
      * which a custom property's value needs.
      */
-    readUntil(index: number, stops: Stop[], nestBraces = false): ReadResult {
+    readUntil(index: number, stop1: Char, stop2 = -1, stop3 = -1, nestBraces = false): ReadResult {
         let text = "";
         let segmentStart = index;
         let depth = 0;
@@ -182,7 +194,7 @@ class Scanner {
         while (i < this.source.length) {
             const code = this.source.charCodeAt(i);
 
-            if (this.isCommentStart(i)) {
+            if (code === Char.Slash && this.source.charCodeAt(i + 1) === Char.Asterisk) {
                 text += this.source.slice(segmentStart, i);
                 i = this.skipComment(i);
                 segmentStart = i;
@@ -194,10 +206,12 @@ class Scanner {
                 continue;
             }
 
-            const urlEnd = this.findEndOfUnquotedUrl(i);
-            if (urlEnd !== -1) {
-                i = urlEnd + 1;
-                continue;
+            if (code === Char.LowerU || code === Char.UpperU) {
+                const urlEnd = this.findEndOfUnquotedUrl(i);
+                if (urlEnd !== -1) {
+                    i = urlEnd + 1;
+                    continue;
+                }
             }
 
             if (code === Char.Backslash) {
@@ -218,7 +232,7 @@ class Scanner {
                 else if (nestBraces && code === Char.CloseBrace && braceDepth > 0) {
                     braceDepth--;
                 }
-                else if (braceDepth === 0 && (stops as number[]).includes(code)) {
+                else if (braceDepth === 0 && (code === stop1 || code === stop2 || code === stop3)) {
                     text += this.source.slice(segmentStart, i);
                     return {text, end: i, stop: code as Stop};
                 }
@@ -275,7 +289,7 @@ class Scanner {
         const name = (nameMatch?.[1] ?? "").toLowerCase();
         index += 1 + (nameMatch?.[1].length ?? 0);
 
-        const prelude = this.readUntil(index, [Char.OpenBrace, Char.Semicolon, Char.CloseBrace]);
+        const prelude = this.readUntil(index, Char.OpenBrace, Char.Semicolon, Char.CloseBrace);
         if (prelude.stop !== Char.OpenBrace) {
             // A statement at-rule such as `@import`, or a broken one. A `}` belongs to the enclosing block.
             return prelude.stop === Char.Semicolon ? prelude.end + 1 : prelude.end;
@@ -290,7 +304,7 @@ class Scanner {
         const descriptors: Record<string, string> = {};
 
         while (index < this.source.length) {
-            const item = this.readUntil(index, [Char.Semicolon, Char.CloseBrace]);
+            const item = this.readUntil(index, Char.Semicolon, Char.CloseBrace);
             const colon = item.text.indexOf(":");
             if (colon !== -1) {
                 const descriptor = item.text.slice(0, colon).trim().toLowerCase();
@@ -310,14 +324,16 @@ class Scanner {
      * except that a custom property declaration may hold braces in its value.
      */
     readRuleOrDeclaration(index: number, context: ScanContext[]) {
-        const customProperty = /^--[^\s:;{}]*\s*:/.exec(this.source.slice(index, index + 256));
-        if (customProperty) {
-            const value = this.readUntil(index + customProperty[0].length, [Char.Semicolon, Char.CloseBrace], true);
-            if (context.length) this.addDeclaration(index, customProperty[0].slice(0, -1).trim(), value.text, context);
-            return value.stop === Char.Semicolon ? value.end + 1 : value.end;
+        if (this.source.charCodeAt(index) === Char.Dash && this.source.charCodeAt(index + 1) === Char.Dash) {
+            const customProperty = /^--[^\s:;{}]*\s*:/.exec(this.source.slice(index, index + 256));
+            if (customProperty) {
+                const value = this.readUntil(index + customProperty[0].length, Char.Semicolon, Char.CloseBrace, -1, true);
+                if (context.length) this.addDeclaration(index, customProperty[0].slice(0, -1).trim(), value.text, context);
+                return value.stop === Char.Semicolon ? value.end + 1 : value.end;
+            }
         }
 
-        const item = this.readUntil(index, [Char.OpenBrace, Char.Semicolon, Char.CloseBrace]);
+        const item = this.readUntil(index, Char.OpenBrace, Char.Semicolon, Char.CloseBrace);
         if (item.stop === Char.OpenBrace) {
             return this.readBlock(item.end + 1, [...context, {kind: "style", selector: item.text.trim()}]);
         }

@@ -84,9 +84,14 @@ export function removeDroppedSettings(settings: ThemeSetting[], registered: Regi
  * because the browser drops it.
  */
 export function findRootDefaults(settings: ThemeSetting[], rootValues: RootValue[], probe: (entries: Array<[ThemeSetting, string]>) => ProbeVerdict[]) {
+    if (!settings.length || !rootValues.length) return [];
+
+    const settingByName = new Map<string, ThemeSetting>();
+    for (const setting of settings) settingByName.set(setting.property, setting);
+
     const entries: Array<[ThemeSetting, RootValue]> = [];
     for (const rootValue of rootValues) {
-        const setting = settings.find(s => s.property === rootValue.property);
+        const setting = settingByName.get(rootValue.property);
         if (setting) entries.push([setting, rootValue]);
     }
     if (!entries.length) return [];
