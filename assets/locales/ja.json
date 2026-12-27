@@ -373,6 +373,23 @@
             }
         }
     },
+    "ThemeSettings": {
+        "reset": "デフォルトにリセット",
+        "resetSetting": "{{name}}をデフォルトにリセット",
+        "resetAll": "すべてリセット",
+        "resetAllTitle": "すべての設定をリセットしますか？",
+        "resetAllMessage": "{{name}}のすべての設定が、テーマのデフォルト状態に戻ります。この操作は取り消せません。",
+        "invalid": "有効な値ではありません。前の値が維持されます。",
+        "notEnabled": "{{name}}は有効になっていないため、その設定を変更することはできません。",
+        "custom": "カスタム",
+        "unit": "{{name}}の単位",
+        "localImage": "ローカル画像",
+        "removeImage": "画像を削除",
+        "imageNotImage": "このファイルは、BetterDiscordが使用できる画像ではありません。PNG、JPEG、GIF、WebP、AVIF、SVGを選択してください。",
+        "imageTooLarge": "この画像は {{size}} MBを超えています。もっと小さい画像を選んでください。",
+        "imageUnreadable": "BetterDiscordはこのファイルを読み取ったりコピーしたりできませんでした。",
+        "imageMissing": "選択した画像が存在しないため、テーマのデフォルト設定が適用されています。もう一度選択するか、リセットしてください。"
+    },
     "CustomCSS": {
         "confirmationText": "カスタムCSSに未保存のデータがあります。このウィンドウを閉じると、これらの変更はすべて失われます。",
         "update": "アップデート",
@@ -454,9 +471,18 @@
         "updateButton": "アップデート"
     },
     "Settings": {
+        "browse": "参照",
         "customColor": "カスタムカラー",
+        "defaultColor": "デフォルト",
+        "eyedropper": "画面から色を選択",
+        "hex": "カラーコード",
+        "hue": "色相",
+        "opacity": "不透明度",
+        "presetColors": "プリセットカラー",
         "resetSettings": "設定をリセット",
-        "resetSettingsWarning": "設定をリセットすると元の状態に戻ります。元に戻すことはできません。"
+        "resetSettingsWarning": "設定をリセットすると元の状態に戻ります。この操作は取り消せません。",
+        "saturationBrightness": "彩度と明るさ",
+        "saturationBrightnessValue": "彩度 {{saturation}}%、明るさ {{brightness}}%"
     },
     "Socials": {
         "twitter": "フォローする！",
@@ -474,26 +500,26 @@
         "joinSupport": "サポートサーバーに参加しよう！"
     },
     "ErrorBoundary": {
-        "title": "",
+        "title": "エラーが発生しました",
         "description": {
-            "default": "",
-            "named": "",
-            "keybind": "",
-            "namedKeybind": ""
+            "default": "このコンポーネントを表示できませんでした。このメッセージをクリックしてコンソールを開いて詳細を確認してください。",
+            "named": "{{name}}のコンポーネントを表示できませんでした。このメッセージをクリックしてコンソールを開いて詳細を確認してください。",
+            "keybind": "このコンポーネントを表示できませんでした。このメッセージをクリックするか、{{keybind}}を押してコンソールを開いて詳細を確認してください。",
+            "namedKeybind": "{{name}}のコンポーネントを表示できませんでした。このメッセージをクリックするか、{{keybind}}を押してコンソールを開いて詳細を確認してください。"
         },
         "short": {
-            "default": "",
-            "named": ""
+            "default": "エラーが発生しました",
+            "named": "{{name}}でエラーが発生しました"
         },
-        "retry": "",
-        "copy": "",
-        "copied": ""
+        "retry": "再試行",
+        "copy": "エラーをコピー",
+        "copied": "コピーしました"
     },
     "KeyboardShortcut": {
-        "command": "",
-        "option": "",
-        "shift": "",
-        "control": ""
+        "command": "Command",
+        "option": "Option",
+        "shift": "Shift",
+        "control": "Control"
     },
     "Table": {
         "search": "検索",

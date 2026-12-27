@@ -373,6 +373,23 @@
             }
         }
     },
+    "ThemeSettings": {
+        "reset": "重置为默认值",
+        "resetSetting": "将 {{name}} 重置为默认值",
+        "resetAll": "重置所有",
+        "resetAllTitle": "重置所有设置？",
+        "resetAllMessage": "{{name}} 的所有设置将回到主题默认值。此操作无法撤销。",
+        "invalid": "提供的值无效，将保留上一个值。",
+        "notEnabled": "{{name}} 未启用，无法更改其设置。",
+        "custom": "自定义",
+        "unit": "{{name}} 的单位",
+        "localImage": "本地图片",
+        "removeImage": "移除图片",
+        "imageNotImage": "此文件不是 BetterDiscord 能够使用的图片格式。请选择 PNG、JPEG、GIF、WebP、AVIF 或 SVG 格式的图片。",
+        "imageTooLarge": "图片大小超过 {{size}} MB。请选择较小的图片。",
+        "imageUnreadable": "BetterDiscord 无法读取或复制此文件。",
+        "imageMissing": "你选择的图片已丢失，因此主题已选用其默认值。请再次选择或重置。"
+    },
     "CustomCSS": {
         "confirmationText": "你还有未保存的更改，关闭此窗口将失去所有对自定义样式所做的更改。",
         "update": "更新",
@@ -454,9 +471,18 @@
         "updateButton": "更新！"
     },
     "Settings": {
+        "browse": "浏览",
         "customColor": "自定义颜色",
+        "defaultColor": "默认",
+        "eyedropper": "从屏幕内容中取色",
+        "hex": "十六进制代码",
+        "hue": "色相",
+        "opacity": "不透明度",
+        "presetColors": "预设颜色",
         "resetSettings": "恢复默认设置",
-        "resetSettingsWarning": "即将重置为默认设置，此操作无法撤销。"
+        "resetSettingsWarning": "即将重置为默认设置，此操作无法撤销。",
+        "saturationBrightness": "饱和度与亮度",
+        "saturationBrightnessValue": "饱和度 {{saturation}}%，亮度 {{brightness}}%"
     },
     "Socials": {
         "twitter": "关注我们！",
@@ -474,26 +500,26 @@
         "joinSupport": "加入支持服务器！"
     },
     "ErrorBoundary": {
-        "title": "",
+        "title": "出错了",
         "description": {
-            "default": "",
-            "named": "",
-            "keybind": "",
-            "namedKeybind": ""
+            "default": "无法显示这个组件。请点击此消息打开控制台查看详情。",
+            "named": "无法显示来自 {{name}} 的这个组件。请点击此消息打开控制台查看详情。",
+            "keybind": "无法显示这个组件。请点击此消息或按下 {{keybind}} 打开控制台查看详情。",
+            "namedKeybind": "无法显示来自 {{name}} 的这个组件。请点击此消息或按下 {{keybind}} 打开控制台查看详情。"
         },
         "short": {
-            "default": "",
-            "named": ""
+            "default": "发生错误",
+            "named": "{{name}} 发生错误"
         },
-        "retry": "",
-        "copy": "",
-        "copied": ""
+        "retry": "重试",
+        "copy": "复制错误",
+        "copied": "已复制"
     },
     "KeyboardShortcut": {
-        "command": "",
-        "option": "",
-        "shift": "",
-        "control": ""
+        "command": "Command",
+        "option": "Option",
+        "shift": "Shift",
+        "control": "Control"
     },
     "Table": {
         "search": "搜索",

@@ -72,41 +72,41 @@
                     "name": "",
                     "note": "",
                     "options": {
-                        "none": "",
-                        "titlebar": "",
-                        "selection": "",
-                        "menu": "",
-                        "popover": "",
-                        "sidebar": "",
-                        "header": "",
-                        "sheet": "",
-                        "window": "",
-                        "hud": "",
-                        "fullscreen-ui": "",
-                        "tooltip": "",
-                        "content": "",
-                        "under-window": "",
-                        "under-page": ""
+                        "none": "Ninguno",
+                        "titlebar": "Barra de título",
+                        "selection": "Selección",
+                        "menu": "Menú",
+                        "popover": "Panel flotante",
+                        "sidebar": "Barra lateral",
+                        "header": "Encabezado",
+                        "sheet": "Hoja",
+                        "window": "Ventana",
+                        "hud": "HUD",
+                        "fullscreen-ui": "Interfaz de pantalla completa",
+                        "tooltip": "Descripción emergente",
+                        "content": "Contenido",
+                        "under-window": "Bajo la ventana",
+                        "under-page": "Bajo la página"
                     }
                 },
                 "visualEffectState": {
-                    "name": "",
-                    "note": "",
+                    "name": "Estado del efecto visual",
+                    "note": "Especifica cómo debe reflejar la apariencia del material el estado de actividad de la ventana",
                     "options": {
-                        "followWindow": "",
-                        "active": "",
-                        "inactive": ""
+                        "followWindow": "Seguir la ventana",
+                        "active": "Activo",
+                        "inactive": "Inactivo"
                     }
                 },
                 "backgroundMaterial": {
-                    "name": "",
-                    "note": "",
+                    "name": "Material de fondo",
+                    "note": "Establece el material de fondo dibujado por el sistema para la ventana, incluida el área no cliente",
                     "options": {
-                        "auto": "",
-                        "none": "",
-                        "mica": "",
-                        "acrylic": "",
-                        "tabbed": ""
+                        "auto": "Automático",
+                        "none": "Ninguno",
+                        "mica": "Mica",
+                        "acrylic": "Acrílico",
+                        "tabbed": "Con pestañas"
                     }
                 }
             },
@@ -190,8 +190,8 @@
                     "note": "Permite activar o desactivar las herramientas para desarrolladores con ctrl+mayús+i"
                 },
                 "webpackSourceViewer": {
-                    "name": "",
-                    "note": ""
+                    "name": "Visor de código fuente de Webpack",
+                    "note": "Consulta rápidamente los módulos de Webpack en las herramientas de desarrollo"
                 }
             },
             "editor": {
@@ -201,14 +201,14 @@
                     "note": "El tema para el editor de código",
                     "options": {
                         "system": "Sistema",
-                        "vs-dark": "",
+                        "vs-dark": "Oscuro",
                         "vs": "Claro",
                         "hc-black": "Negro de alto contraste",
                         "hc-light": "Blanco de alto contraste"
                     }
                 },
                 "lineNumbers": {
-                    "name": "",
+                    "name": "Números de línea",
                     "note": "Permite mostrar los números de línea en la pantalla del editor"
                 },
                 "fontSize": {
@@ -245,8 +245,8 @@
                     }
                 },
                 "alwaysOnTop": {
-                    "name": "",
-                    "note": ""
+                    "name": "Siempre encima",
+                    "note": "Haz que la ventana del editor esté siempre encima"
                 }
             }
         }
@@ -327,8 +327,8 @@
         "methodError": "{{method}} no pudo ser lanzado.",
         "unknownAuthor": "Autor Desconocido",
         "noDescription": "Descripción no proporcionada.",
-        "noSettings": "",
-        "isDisabled": "",
+        "noSettings": "{{name}} no tiene un panel de configuración.",
+        "isDisabled": "{{name}} está desactivado.",
         "alreadyExists": {
             "plugin": "Ya existe un plugin con el nombre {{name}}",
             "theme": "Ya existe un tema con el nombre de {{name}}"
@@ -353,14 +353,14 @@
             "plugin": "No se ha podido descargar {{name}}",
             "theme": "Error al descargar el tema {{name}}"
         },
-        "successfullyDownload": "",
+        "successfullyDownload": "{{name}} se descargó correctamente",
         "alreadyInstalled": "{{name}} Ya está instalado",
         "failedToFetch": "No se pueden obtener los complementos",
         "new": "Nuevo",
         "updated": "Actualizado",
         "downloadCount": {
-            "one": "",
-            "other": "{{count}} Descargas"
+            "one": "{{count}} descarga",
+            "other": "{{count}} descargas"
         },
         "likeCount": {
             "one": "{{count}} Me gusta",
@@ -375,10 +375,27 @@
                 "other": "Se han activado {{count}} plugins."
             },
             "theme": {
-                "one": "",
-                "other": "Se han habilitado {{count}} temas."
+                "one": "Se ha activado un tema.",
+                "other": "Se han activado {{count}} temas."
             }
         }
+    },
+    "ThemeSettings": {
+        "reset": "Restablecer valores predeterminados",
+        "resetSetting": "Restablecer {{name}} a los valores predeterminados",
+        "resetAll": "Restablecer todo",
+        "resetAllTitle": "¿Restablecer todas las opciones?",
+        "resetAllMessage": "Todas las opciones de {{name}} vuelven a los valores predeterminados del tema. Esta acción no se puede deshacer.",
+        "invalid": "Valor no válido; se conservará el valor anterior.",
+        "notEnabled": "{{name}} no está activado, por lo que no se pueden cambiar sus opciones.",
+        "custom": "Personalizado",
+        "unit": "Unidad de {{name}}",
+        "localImage": "Imagen local",
+        "removeImage": "Quitar imagen",
+        "imageNotImage": "Este archivo no es una imagen que BetterDiscord pueda usar. Elige un archivo PNG, JPEG, GIF, WebP, AVIF o SVG.",
+        "imageTooLarge": "Esta imagen supera los {{size}} MB. Elige una más pequeña.",
+        "imageUnreadable": "BetterDiscord no pudo leer ni copiar este archivo.",
+        "imageMissing": "Falta la imagen que elegiste, así que el tema usa la predeterminada. Vuelve a elegirla o restablece."
     },
     "CustomCSS": {
         "confirmationText": "Tienes cambios sin guardar en tu CSS Personalizado. Al cerrar esta ventana se perderán todos los cambios.",
@@ -394,7 +411,7 @@
         "cssReverted": "CSS fue revertido.",
         "cssReverting": "Los cambios serán revertidos en 10 segundos",
         "cssKept": "Los cambios CSS se conservan permanentemente",
-        "cssIsDetached": ""
+        "cssIsDetached": "El editor está separado."
     },
     "Modals": {
         "confirmAction": "¿Estás seguro?",
@@ -416,7 +433,7 @@
         "restartPrompt": "Para que surta efecto, es necesario reiniciar Discord. ¿Quieres reiniciar ahora?",
         "changelog": "Registro de cambios",
         "debuglog": "El archivo de registro de depuración ha superado los 100 MB. ¿Desea borrar el registro?",
-        "automaticallyEnable": ""
+        "automaticallyEnable": "Activar automáticamente"
     },
     "Sorting": {
         "sortBy": "Ordenar por",
@@ -432,7 +449,7 @@
         "recoveryFailed": "Recuperación incompleta. Algunas acciones no se completaron."
     },
     "Updater": {
-        "updateFailed": "",
+        "updateFailed": "¡Error al actualizar!",
         "updateFailedMessage": "BetterDiscord tuvo un error al actualizarse. Descargue la última versión del instalador desde nuestro sitio web\n(https:\/\/betterdiscord.app\/) y reinstala.",
         "updateSuccessful": "¡Actualización exitosa!",
         "updateAvailable": "BetterDiscord tiene una nueva actualización (v{{version}})",
@@ -444,14 +461,14 @@
                 "other": "¡{{count}} plugin tienen actualizaciones!"
             },
             "theme": {
-                "one": "",
-                "other": "¡Los temas {{count}} tienen actualizaciones!"
+                "one": "¡Un tema tiene una actualización!",
+                "other": "¡{{count}} temas tienen actualizaciones!"
             }
         },
         "addonUpdated": "¡{{name}} se ha actualizado a la versión {{version}}!",
         "addonUpdateFailed": "No se pudo actualizar {{name}}. Inténtelo de nuevo más tarde.",
         "checking": "¡Buscando actualizaciones!",
-        "finishedChecking": "",
+        "finishedChecking": "¡Se terminó de buscar actualizaciones!",
         "checkForUpdates": "¡Comprueba si hay actualizaciones!",
         "updateAll": "¡Actualizar todo!",
         "noUpdatesAvailable": "No hay actualizaciones disponibles.",
@@ -463,9 +480,18 @@
         "updateButton": "¡Actualizar!"
     },
     "Settings": {
+        "browse": "Examinar",
         "customColor": "Color personalizado",
+        "defaultColor": "Predeterminado",
+        "eyedropper": "Elige un color de la pantalla",
+        "hex": "Hex",
+        "hue": "Tono",
+        "opacity": "Opacidad",
+        "presetColors": "Colores predefinidos",
         "resetSettings": "Restablecer configuración",
-        "resetSettingsWarning": "Restablecer la configuración la devuelve a su estado original; esto no se puede deshacer."
+        "resetSettingsWarning": "Restablecer la configuración la devuelve a su estado original; esto no se puede deshacer.",
+        "saturationBrightness": "Saturación y brillo",
+        "saturationBrightnessValue": "Saturación {{saturation}}%, brillo {{brightness}}%"
     },
     "Socials": {
         "twitter": "¡Síguenos!",
@@ -476,54 +502,54 @@
         "next": "Siguiente"
     },
     "Recovery": {
-        "button": "",
-        "suspect": "",
-        "report": "",
-        "safeMode": "",
-        "joinSupport": ""
+        "button": "Intentar recuperar",
+        "suspect": "Complemento sospechoso",
+        "report": "Informar en GitHub",
+        "safeMode": "Reiniciar en modo seguro",
+        "joinSupport": "¡Únete al servidor de soporte!"
     },
     "ErrorBoundary": {
-        "title": "",
+        "title": "Algo salió mal",
         "description": {
-            "default": "",
-            "named": "",
-            "keybind": "",
-            "namedKeybind": ""
+            "default": "No se pudo mostrar este componente. Haz clic en este mensaje para abrir la consola y ver los detalles.",
+            "named": "No se pudo mostrar este componente de {{name}}. Haz clic en este mensaje para abrir la consola y ver los detalles.",
+            "keybind": "No se pudo mostrar este componente. Haz clic en este mensaje o pulsa {{keybind}} para abrir la consola y ver los detalles.",
+            "namedKeybind": "No se pudo mostrar este componente de {{name}}. Haz clic en este mensaje o pulsa {{keybind}} para abrir la consola y ver los detalles."
         },
         "short": {
-            "default": "",
-            "named": ""
+            "default": "Se produjo un error",
+            "named": "{{name}} encontró un error"
         },
-        "retry": "",
-        "copy": "",
-        "copied": ""
+        "retry": "Reintentar",
+        "copy": "Copiar error",
+        "copied": "Copiado"
     },
     "KeyboardShortcut": {
-        "command": "",
-        "option": "",
-        "shift": "",
-        "control": ""
+        "command": "Comando",
+        "option": "Opción",
+        "shift": "Mayús",
+        "control": "Control"
     },
     "Table": {
-        "search": "",
+        "search": "Buscar",
         "noMatches": "Sin coincidencias",
-        "none": "",
-        "duplicate": "",
-        "delete": "",
-        "emptyTitle": "",
-        "emptyBody": "",
-        "add": "",
-        "rowActions": "",
-        "reorder": "",
-        "actionsFor": "",
-        "remove": "",
-        "count": "",
+        "none": "Ninguno",
+        "duplicate": "Duplicar",
+        "delete": "Eliminar",
+        "emptyTitle": "Todavía no hay nada aquí",
+        "emptyBody": "Añade una fila para empezar.",
+        "add": "Añadir",
+        "rowActions": "Acciones de fila",
+        "reorder": "Reordenar fila {{index}}",
+        "actionsFor": "Acciones para la fila {{index}}",
+        "remove": "Eliminar {{name}}",
+        "count": "{{count}} {{name}}",
         "item": {
-            "one": "",
-            "other": ""
+            "one": "elemento",
+            "other": "elementos"
         },
         "selected": {
-            "one": "",
+            "one": "{{count}} seleccionado",
             "other": "{{count}} seleccionados"
         }
     }
