@@ -45,7 +45,7 @@ export type BeforeCallback<F extends FunctionType> = (that: FunctionThisParamete
 const map = new WeakMap<FunctionType, WeakMap<FunctionType, FunctionType>>();
 const originals = new WeakMap<FunctionType, FunctionType>();
 
-const TEST_PLUGIN_REGEX = /betterdiscord:\/\/plugins\/(.*?\.plugin\.js)/;
+const TEST_PLUGIN_REGEX = /betterdiscord:\/\/betterdiscord\/plugins\/(.*?\.plugin\.js)(?::\d+:\d+)/;
 export const BD_PATCHER_KEY = Symbol.for("betterdiscord.patcher");
 
 function createReplacer<T extends FunctionType>(fn: T, apply: (target: T, thisArg: FunctionThisParameterType<T>, argsArray: FunctionParameters<T>) => FunctionReturnType<T>, hook?: Hook<T>) {
@@ -124,6 +124,28 @@ interface Hook<T extends FunctionType> {
     readonly callers: Record<string, Patch[]>;
     instance: symbol;
     lastInvocation?: symbol;
+}
+
+// Reuse the symbol when a temporary patch is removed before a fiber renders.
+// Weak keys let removed registrations and their sequences be collected.
+interface PatchSequence {
+    instance: symbol;
+    next: WeakMap<object, PatchSequence>;
+}
+
+const sequences: PatchSequence = {instance: Symbol(), next: new WeakMap()};
+
+function refreshInstance<T extends FunctionType>(hook: Hook<T>) {
+    let sequence = sequences;
+    for (const key of [hook, ...hook.before, ...hook.instead, ...hook.after]) {
+        let child = sequence.next.get(key);
+        if (!child) {
+            child = {instance: Symbol(), next: new WeakMap()};
+            sequence.next.set(key, child);
+        }
+        sequence = child;
+    }
+    hook.instance = sequence.instance;
 }
 
 const hooks = new WeakMap<FunctionType, Hook<FunctionType>>();
@@ -209,7 +231,6 @@ function createHook<
                             patch.undo();
                         }
                     }
-
                 });
             }
 
@@ -298,15 +319,13 @@ class BasePatcher {
                 patchesByFunction.get(hook.original)?.delete(patch);
                 patchesByFunction.get(proxy)?.delete(patch);
 
-                hook.instance = Symbol();
+                refreshInstance(hook);
             }
         };
 
         if (!adaptedOptions.detached) {
             (patches[callerName] ??= []).push(patch as unknown as Patch);
         }
-
-        hook.instance = Symbol();
 
         indexPatch(hook.original, patch);
         indexPatch(proxy, patch);
@@ -318,6 +337,7 @@ class BasePatcher {
             return 0;
         });
 
+        refreshInstance(hook);
         return patch.undo;
     }
 
