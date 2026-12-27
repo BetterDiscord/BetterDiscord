@@ -14,29 +14,48 @@ interface FindInTreeOptions {
 * @param options Additional options to customize the search
 */
 export default function findInTree(tree: any, searchFilter: TreeFilter | string, {walkable = null, ignore = []}: FindInTreeOptions = {}): any | undefined {
-    if (typeof searchFilter === "string") {
-        if (tree?.hasOwnProperty(searchFilter)) return tree[searchFilter];
-    }
-    else if (searchFilter(tree)) {
-        return tree;
-    }
+    const ignoreSet = ignore.length > 0 ? new Set(ignore) : null;
 
-    if (typeof tree !== "object" || tree == null) return undefined;
+    const walkChildren = (node: any): any | undefined => {
+        if (typeof node !== "object" || node == null) return undefined;
 
-    let tempReturn: unknown;
-    if (tree instanceof Array) {
-        for (const value of tree) {
-            tempReturn = findInTree(value, searchFilter, {walkable, ignore});
-            if (typeof tempReturn != "undefined") return tempReturn;
+        if (Array.isArray(node)) {
+            for (let i = 0; i < node.length; i++) {
+                const tempReturn = walk(node[i]);
+                if (typeof tempReturn !== "undefined") return tempReturn;
+            }
+            return undefined;
         }
-    }
-    else {
-        const toWalk = walkable == null ? Object.keys(tree) : walkable;
-        for (const key of toWalk) {
-            if (typeof (tree[key]) == "undefined" || ignore.includes(key)) continue;
-            tempReturn = findInTree(tree[key], searchFilter, {walkable, ignore});
-            if (typeof tempReturn != "undefined") return tempReturn;
+
+        if (walkable !== null) {
+            for (let i = 0; i < walkable.length; i++) {
+                const key = walkable[i];
+                if (typeof node[key] === "undefined" || (ignoreSet !== null && ignoreSet.has(key))) continue;
+                const tempReturn = walk(node[key]);
+                if (typeof tempReturn !== "undefined") return tempReturn;
+            }
+            return undefined;
         }
-    }
-    return tempReturn;
+
+        for (const key in node) {
+            if (!Object.hasOwn(node, key)) continue;
+            if (typeof node[key] === "undefined" || (ignoreSet !== null && ignoreSet.has(key))) continue;
+            const tempReturn = walk(node[key]);
+            if (typeof tempReturn !== "undefined") return tempReturn;
+        }
+
+        return undefined;
+    };
+
+    const walk = typeof searchFilter === "string"
+        ? (node: any): any | undefined => {
+            if (node != null && Object.hasOwn(node, searchFilter)) return node[searchFilter];
+            return walkChildren(node);
+        }
+        : (node: any): any | undefined => {
+            if (searchFilter(node)) return node;
+            return walkChildren(node);
+        };
+
+    return walk(tree);
 }
