@@ -14,6 +14,12 @@ export function settingsTagId(slug: string) {
 /** The name of a property that `isClosed` adds after a declaration, to see whether the declaration swallows it. */
 const closedMarker = "--bd-closed";
 
+let scratchStyle: CSSStyleDeclaration | undefined;
+
+function getScratchStyle() {
+    return scratchStyle ??= document.createElement("div").style;
+}
+
 /**
  * Puts a theme's values on a `:root` rule in its own style tag, or removes the tag when there are none. The rule is
  * the tag's text, so DevTools' Elements panel shows the values. Each value first goes through `setProperty()` on a
@@ -37,7 +43,7 @@ export function writeSettingsTag(slug: string, values: Readonly<Record<string, s
         return;
     }
 
-    const declaration = document.createElement("div").style;
+    const declaration = getScratchStyle();
     const closed: string[] = [];
     const unclosed: Array<[string, string]> = [];
 
@@ -47,7 +53,7 @@ export function writeSettingsTag(slug: string, values: Readonly<Record<string, s
         const text = declaration.cssText;
         if (!text) continue;
 
-        if (isClosed(text)) closed.push(text);
+        if (isClosed(declaration, text)) closed.push(text);
         else unclosed.push([property, value]);
     }
 
@@ -85,8 +91,7 @@ function findNextSettingsTag(slug: string) {
 }
 
 /** Whether a declaration's text ends where it should, which it does when a declaration after it still counts. */
-function isClosed(text: string) {
-    const check = document.createElement("div").style;
+function isClosed(check: CSSStyleDeclaration, text: string) {
     check.cssText = `${text} ${closedMarker}: 1;`;
     return check.getPropertyValue(closedMarker) === "1";
 }
